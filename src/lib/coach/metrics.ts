@@ -46,14 +46,23 @@ export function computeMetrics(data: AthleteData) {
   const acwr = acwrReliable ? acute / chronic : null;
 
   // HRV: média de 7 dias vs linha de base de 28 dias.
-  const hrvVals = data.hrv.map((h) => h.lastNightAvg).filter((v): v is number => v != null);
+  // Apple (SDNN) e Garmin (RMSSD) medem HRV em escalas diferentes: a base usa só a fonte mais recente.
+  const hrvSource = data.hrv.at(-1)?.source ?? "garmin";
+  const hrvVals = data.hrv
+    .filter((h) => (h.source ?? "garmin") === hrvSource)
+    .map((h) => h.lastNightAvg)
+    .filter((v): v is number => v != null);
   const hrv7 = avg(hrvVals.slice(-7));
   const hrvBase = avg(hrvVals.slice(-28));
   const hrvDelta = hrvBase ? (hrv7 - hrvBase) / hrvBase : 0;
 
   const lastSleep = data.sleeps.at(-1);
   const lastDaily = data.dailies.at(-1);
-  const sleepScore = lastSleep?.overallSleepScore?.value ?? 70;
+  // Sem score (Apple Health não tem): estima pela duração e sinaliza como estimado.
+  const measuredScore = lastSleep?.overallSleepScore?.value;
+  const sleepScoreEstimated = measuredScore == null;
+  const sleepScore =
+    measuredScore ?? (lastSleep?.durationInSeconds ? Math.min(100, Math.round((lastSleep.durationInSeconds / 3600 / 8) * 85)) : 70);
   const bodyBattery = lastDaily?.bodyBatteryHighestValue ?? 70;
 
   // Prontidão 0-100: heurística transparente, não diagnóstico.
@@ -75,6 +84,8 @@ export function computeMetrics(data: AthleteData) {
     hrvDeltaPct: Math.round(hrvDelta * 100),
     restingHr: Math.round(rhr),
     sleepScore,
+    sleepScoreEstimated,
+    hrvSource: hrvSource === "apple-health" ? "Apple Health (SDNN)" : "Garmin (RMSSD)",
     sleepHours: lastSleep ? +(lastSleep.durationInSeconds / 3600).toFixed(1) : null,
     bodyBattery,
     loadByDay: days,

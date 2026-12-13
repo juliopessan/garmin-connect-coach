@@ -4,6 +4,7 @@ import Chat from "@/components/Chat";
 import { Dashboard } from "@/components/Dashboard";
 import { Header } from "@/components/Header";
 import { PlanSection } from "@/components/PlanSection";
+import { DataSources } from "@/components/DataSources";
 import { getPlanView } from "@/lib/coach/plan-view";
 import { detectContradictions, explainMetrics } from "@/lib/coach/explain";
 import { SpinningVerbs } from "@/components/motion/SpinningVerbs";
@@ -36,13 +37,17 @@ async function Content() {
   const metrics = computeMetrics(data);
   const official = officialApiAvailable();
   const connected = official && Boolean(await store.getTokens());
-  const [meta, garminSession, plan] = await Promise.all([store.getSyncMeta(), store.getGarminSession(), getPlanView()]);
+  const [meta, garminSession, plan, apple] = await Promise.all([store.getSyncMeta(), store.getGarminSession(), getPlanView(), store.getAppleHealth()]);
   return (
     <>
       <Header connected={connected} official={official} demo={data.source === "demo"} lastSyncAt={meta.lastSyncAt} canLogout={authConfigured()} garminLinked={Boolean(garminSession)} />
       <Dashboard m={metrics} explain={explainMetrics(metrics, data)} contradictions={detectContradictions(metrics, data)} />
       <PlanSection plan={plan} />
       <Chat />
+      <DataSources
+        garmin={{ linked: Boolean(garminSession), lastSyncAt: meta.lastSyncAt }}
+        apple={{ configured: Boolean(apple), lastReceivedAt: apple?.lastReceivedAt }}
+      />
     </>
   );
 }

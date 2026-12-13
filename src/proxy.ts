@@ -6,9 +6,10 @@ import { authEnforced, isValidSession, SESSION_COOKIE } from "@/lib/auth";
  * - a própria página e a API de login;
  * - /api/ingest (protegida pelo INGEST_SECRET do sincronizador);
  * - /api/garmin/webhook (push da API oficial da Garmin);
- * - /api/garmin_login (função Python, exige o INGEST_SECRET; só o servidor a chama).
+ * - /api/garmin_login (função Python, exige o INGEST_SECRET; só o servidor a chama);
+ * - /api/health/apple (Atalho do iOS, exige o token do Apple Health).
  */
-const PUBLIC = [/^\/login$/, /^\/api\/login$/, /^\/api\/ingest(\/|$)/, /^\/api\/garmin\/webhook\//, /^\/api\/garmin_login$/];
+const PUBLIC = [/^\/login$/, /^\/api\/login$/, /^\/api\/ingest(\/|$)/, /^\/api\/garmin\/webhook\//, /^\/api\/garmin_login$/, /^\/api\/health\/apple$/];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

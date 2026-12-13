@@ -1,5 +1,7 @@
 // Formatos simplificados dos resumos da Health/Activity API.
 export interface DailySummary {
+  /** Origem: ausente = Garmin; "apple-health"; "phone-gps". */
+  source?: string;
   calendarDate: string; // YYYY-MM-DD
   steps: number;
   restingHeartRateInBeatsPerMinute?: number;
@@ -12,6 +14,8 @@ export interface DailySummary {
 }
 
 export interface SleepSummary {
+  /** Origem: ausente = Garmin; "apple-health"; "phone-gps". */
+  source?: string;
   calendarDate: string;
   durationInSeconds: number;
   deepSleepDurationInSeconds?: number;
@@ -20,12 +24,16 @@ export interface SleepSummary {
 }
 
 export interface HrvSummary {
+  /** Origem: ausente = Garmin; "apple-health"; "phone-gps". */
+  source?: string;
   calendarDate: string;
   lastNightAvg?: number;
   lastNight5MinHigh?: number;
 }
 
 export interface ActivitySummary {
+  /** Origem: ausente = Garmin; "apple-health"; "phone-gps". */
+  source?: string;
   summaryId: string;
   activityType: string; // RUNNING, CYCLING, ...
   activityName?: string;

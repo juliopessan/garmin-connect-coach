@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SpinningVerbs } from "./motion/SpinningVerbs";
+import { Portal } from "./Portal";
 
 type Step =
   | { kind: "closed" }
@@ -100,6 +101,7 @@ export function ConnectGarmin() {
         <span aria-hidden>🔗</span> Conectar Garmin
       </motion.button>
 
+      <Portal>
       <AnimatePresence>
         {open && (
           <motion.div
@@ -203,6 +205,7 @@ export function ConnectGarmin() {
           </motion.div>
         )}
       </AnimatePresence>
+      </Portal>
     </>
   );
 }

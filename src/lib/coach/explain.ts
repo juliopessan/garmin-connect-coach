@@ -113,6 +113,7 @@ export function explainMetrics(m: CoachMetrics, data: AthleteData): Record<Metri
         { label: "Média 7 noites", value: `${m.hrv7} ms` },
         { label: "Sua base (28 noites)", value: `${m.hrvBaseline} ms` },
         { label: "Diferença", value: `${m.hrvDeltaPct > 0 ? "+" : ""}${m.hrvDeltaPct}%` },
+        { label: "Fonte", value: m.hrvSource },
       ],
       trend: hrvs.map((h) => ({ label: short(h.calendarDate), value: h.lastNightAvg ?? null })),
       trendLabel: "HRV por noite (ms), 14 noites",
@@ -129,10 +130,12 @@ export function explainMetrics(m: CoachMetrics, data: AthleteData): Record<Metri
     sleep: {
       key: "sleep",
       title: "Sono",
-      formula: "Horas e score da última noite (score calculado pelo Garmin: duração, fases e interrupções).",
+      formula: m.sleepScoreEstimated
+        ? "Horas da última noite. O Apple Health não tem score de sono: o score é estimado pela duração (8 h ≈ 85)."
+        : "Horas e score da última noite (score calculado pelo Garmin: duração, fases e interrupções).",
       inputs: [
         { label: "Duração", value: m.sleepHours != null ? `${fmt(m.sleepHours, 1)} h` : "sem dado" },
-        { label: "Score", value: `${m.sleepScore}/100` },
+        { label: "Score", value: m.sleepScoreEstimated ? `${m.sleepScore}/100 (estimado pela duração)` : `${m.sleepScore}/100` },
         { label: "Média 14 noites", value: (() => { const v = sleeps.map((s) => s.overallSleepScore?.value).filter((x): x is number => x != null); return v.length ? `${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}/100` : "sem dado"; })() },
       ],
       trend: sleeps.map((s) => ({ label: short(s.calendarDate), value: s.overallSleepScore?.value ?? null })),

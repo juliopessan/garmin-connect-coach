@@ -68,7 +68,7 @@ async function db(): Promise<Client> {
   return _client;
 }
 
-const K = { oauth: "oauth-tokens", session: "garmin-session", meta: "sync-meta", mfa: "garmin-mfa-pending", plan: "training-plan" };
+const K = { oauth: "oauth-tokens", session: "garmin-session", meta: "sync-meta", mfa: "garmin-mfa-pending", plan: "training-plan", apple: "apple-health" };
 
 async function getJson<T>(key: string): Promise<T | undefined> {
   const rs = await (await db()).execute({ sql: "SELECT value FROM kv WHERE key = ?", args: [key] });
@@ -104,6 +104,9 @@ export const store = {
 
   getPlan: () => getJson<TrainingPlan>(K.plan),
   setPlan: (p: TrainingPlan | undefined) => setJson(K.plan, p),
+
+  getAppleHealth: () => getJson<{ tokenHash: string; createdAt: number; lastReceivedAt?: number }>(K.apple),
+  setAppleHealth: (v: { tokenHash: string; createdAt: number; lastReceivedAt?: number } | undefined) => setJson(K.apple, v),
 
   getSyncMeta: async () => (await getJson<SyncMeta>(K.meta)) ?? {},
   setSyncMeta: (m: SyncMeta) => setJson(K.meta, m),
