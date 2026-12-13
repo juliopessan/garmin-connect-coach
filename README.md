@@ -17,7 +17,7 @@ ou *"monte meu treino de amanhã"*, sempre consultando os números antes de opin
 | 🟢 **Prontidão do dia** | Nota de 0 a 100 combinando sono, Body Battery e HRV, com penalidade se a carga estiver alta |
 | ⚖️ **Carga de treino (ACWR)** | Relação entre a carga dos últimos 7 dias e a dos últimos 28; zona segura entre 0,8 e 1,3 |
 | 📈 **Gráfico de 28 dias** | Carga diária (TRIMP) interativa |
-| 💬 **Coach com IA** | Chat que consulta seus dados por ferramentas e explica o "porquê" com números |
+| 💬 **Coach com IA** | Chat com Claude Haiku 5.5 que consulta seus dados por ferramentas e explica o "porquê" com números |
 | 📍 **GPS do celular** | Grava corridas pelo navegador, para pulseiras sem GPS (ex.: Cirqa Band) |
 | 🔄 **Sincronização automática** | GitHub Actions puxa os dados do Garmin Connect de hora em hora |
 | 🎞️ **Interface animada** | Motion (Framer Motion), verbos giratórios enquanto o coach pensa, e respeito a "reduzir movimento" |
@@ -46,8 +46,8 @@ Sem dados sincronizados, o app roda em **modo demo** com 6 semanas de dados simu
   [`garminconnect`](https://github.com/cyberjunky/python-garminconnect), com o seu login.
 - **Sessão:** a senha do Garmin **nunca sai do seu computador**. O app guarda só a sessão (tokens),
   e o sincronizador grava de volta a versão renovada a cada execução.
-- **IA:** Claude via [Vercel AI Gateway](https://vercel.com/docs/ai-gateway), com o
-  [AI SDK](https://ai-sdk.dev).
+- **IA:** Claude Haiku 5.5 com o [AI SDK](https://ai-sdk.dev), pelo
+  [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) ou direto pela API da Anthropic.
 
 > ⚠️ **Acesso não oficial.** A `garminconnect` não é autorizada pela Garmin e vai contra os
 > termos de uso dela. Use só com a sua própria conta. Ela pode parar de funcionar quando a Garmin
@@ -67,9 +67,10 @@ Isso cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`. As tabelas são criadas soz
 |---|---|---|
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | ✅ | Banco (criadas pelo passo 1) |
 | `INGEST_SECRET` | ✅ | Senha do sincronizador. Gere com `openssl rand -hex 32` (mínimo 24 caracteres) |
-| `AI_GATEWAY_API_KEY` | ✅ | Chat do coach. A conta precisa ter **cartão cadastrado** no AI Gateway, mesmo para os créditos gratuitos |
+| `ANTHROPIC_API_KEY` | ⚠️ um dos dois | Chat do coach direto pela Anthropic (tem prioridade) |
+| *(AI Gateway)* | ⚠️ um dos dois | Na Vercel autentica sozinho, mas exige **cartão cadastrado** no AI Gateway, mesmo para os créditos gratuitos. Localmente: `AI_GATEWAY_API_KEY` |
 | `APP_URL` | ✅ | `https://garmin-connect-coach.vercel.app` |
-| `COACH_MODEL` | — | Modelo do coach (padrão `anthropic/claude-sonnet-5.5`) |
+| `COACH_MODEL` | — | Modelo do coach (padrão: Claude Haiku 5.5). Ex.: `anthropic/claude-sonnet-5.5` |
 | `GARMIN_DEMO` | — | `1` força o modo demo |
 
 Depois de mudar variáveis, faça **Redeploy**: elas só valem a partir do deploy seguinte.
@@ -101,6 +102,7 @@ npm run dev                    # http://localhost:3000
 ```
 
 Sem `TURSO_DATABASE_URL`, o banco é um arquivo SQLite em `.data/coach.db`.
+Para testar o chat sem gastar com IA: `COACH_MODEL=mock npm run dev` (respostas roteirizadas; nunca ativo na Vercel).
 Para testar a sincronização contra o app local:
 
 ```bash
@@ -159,6 +161,7 @@ src/
     store.ts             SQLite (libSQL/Turso)
     data.ts              escolhe dados reais ou demo
     coach/metrics.ts     TRIMP, ACWR, prontidão
+    coach/model.ts       escolhe a IA (Anthropic direto ou AI Gateway) e traduz erros
     garmin/              tipos, dados demo e cliente da API oficial
 ```
 
@@ -173,7 +176,8 @@ src/
 | Workflow: *"Sessão do Garmin expirada"* | Tokens revogados ou login da Garmin mudou | Rodar `garmin_login.py` de novo; se persistir, atualizar `garminconnect` |
 | Painel continua em modo demo | Nenhuma sincronização chegou | Ver o log do workflow no GitHub Actions |
 | Dados somem depois de um tempo | Turso não conectado (o app caiu no `/tmp`) | Conectar o Turso (passo 1) |
-| Chat: *"add a credit card"* | AI Gateway exige cartão para os créditos gratuitos | Cadastrar cartão no painel do AI Gateway |
+| Chat: *"pede um cartão cadastrado"* | AI Gateway exige cartão para os créditos gratuitos | Cadastrar cartão no AI Gateway **ou** definir `ANTHROPIC_API_KEY` |
+| Chat: *"a chave da IA foi recusada"* | Chave inválida ou expirada | Conferir `ANTHROPIC_API_KEY` / `AI_GATEWAY_API_KEY` |
 
 ---
 
@@ -199,4 +203,4 @@ Confira os endpoints em `src/lib/garmin/config.ts` com a documentação que a Ga
 
 ---
 
-Feito com Next.js 16, AI SDK 7, Motion, libSQL/Turso e Tailwind CSS.
+Feito com Next.js 16, AI SDK 7, Claude Haiku 5.5, Motion, libSQL/Turso e Tailwind CSS.

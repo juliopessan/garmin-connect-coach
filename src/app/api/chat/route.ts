@@ -12,10 +12,9 @@ import { getAthleteData } from "@/lib/data";
 import { computeMetrics } from "@/lib/coach/metrics";
 import { pushWorkout } from "@/lib/garmin/client";
 import { isDemoMode } from "@/lib/garmin/config";
+import { coachModel, friendlyAiError } from "@/lib/coach/model";
 
-const MODEL = process.env.COACH_MODEL ?? "anthropic/claude-sonnet-5.5";
-
-const SYSTEM = `Você é o Garmin Coach, um treinador de endurance experiente, direto e encorajador.
+const systemPrompt = () => `Você é o Garmin Coach, um treinador de endurance experiente, direto e encorajador.
 Responda em português do Brasil.
 - Baseie toda recomendação nos dados: chame as ferramentas antes de opinar.
 - Explique o "porquê" com números (HRV vs base, ACWR, sono, Body Battery).
@@ -28,10 +27,11 @@ Hoje é ${new Date().toISOString().slice(0, 10)}.`;
 
 export async function POST(req: Request) {
   const { messages }: { messages: UIMessage[] } = await req.json();
+  const coach = await coachModel();
 
   const result = streamText({
-    model: MODEL,
-    system: SYSTEM,
+    model: coach.model,
+    system: systemPrompt(),
     messages: await convertToModelMessages(messages),
     stopWhen: isStepCount(6),
     tools: {
@@ -112,5 +112,15 @@ export async function POST(req: Request) {
     },
   });
 
-  return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({
+      stream: result.stream,
+      // Erros do provedor viram mensagens claras; erros de ferramenta mantêm o texto seguro delas.
+      onError: (error) => {
+        console.error(`[coach:${coach.provider}:${coach.name}]`, error);
+        return friendlyAiError(error);
+      },
+      redactToolErrors: false,
+    }),
+  });
 }

@@ -138,7 +138,7 @@ export default function Chat() {
 
         {error && (
           <motion.p initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: [0, -6, 6, -3, 0] }} className="rounded-xl bg-red-950/60 p-3 text-sm text-red-300">
-            O coach não respondeu agora. {error.message}
+            {error.message || "O coach não respondeu agora. Tente de novo."}
           </motion.p>
         )}
       </div>
