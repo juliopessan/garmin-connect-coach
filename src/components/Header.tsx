@@ -1,7 +1,15 @@
 "use client";
 import { motion } from "motion/react";
 
-export function Header({ connected, demo }: { connected: boolean; demo: boolean }) {
+function ago(ms: number) {
+  const min = Math.round((Date.now() - ms) / 60000);
+  if (min < 1) return "agora";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `há ${h} h` : `há ${Math.round(h / 24)} dias`;
+}
+
+export function Header({ connected, official, demo, lastSyncAt }: { connected: boolean; official: boolean; demo: boolean; lastSyncAt?: number }) {
   return (
     <motion.header
       initial={{ opacity: 0, y: -12 }}
@@ -33,7 +41,15 @@ export function Header({ connected, demo }: { connected: boolean; demo: boolean 
               initial={{ x: "-100%" }} animate={{ x: "100%" }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 2.5 }} />
             <span className="relative">📍 Gravar treino</span>
           </motion.a>
-          {connected ? (
+          {lastSyncAt && (
+            <span suppressHydrationWarning title={new Date(lastSyncAt).toLocaleString("pt-BR")}
+              className="glass hidden items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-400 sm:flex">
+              <motion.span aria-hidden className="h-2 w-2 rounded-full bg-emerald-400"
+                animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 2.4, repeat: Infinity }} />
+              Garmin sincronizado {ago(lastSyncAt)}
+            </span>
+          )}
+          {!official ? null : connected ? (
             <form action="/api/auth/garmin/disconnect" method="post">
               <motion.button whileTap={{ scale: 0.96 }} className="glass rounded-xl px-4 py-2 text-sm">Desconectar</motion.button>
             </form>
@@ -48,7 +64,7 @@ export function Header({ connected, demo }: { connected: boolean; demo: boolean 
         <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ delay: 0.3 }}
           className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-950/40 px-4 py-2 text-sm text-amber-200">
           <motion.span aria-hidden animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 2, repeat: Infinity }} className="h-2 w-2 rounded-full bg-amber-400" />
-          Modo demo: dados simulados. Corridas gravadas pelo GPS do celular aparecem junto.
+          Modo demo: dados simulados até a primeira sincronização com o Garmin Connect. Corridas gravadas pelo GPS do celular aparecem junto.
         </motion.p>
       )}
     </motion.header>

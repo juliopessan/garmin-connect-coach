@@ -20,6 +20,7 @@ Responda em português do Brasil.
 - Baseie toda recomendação nos dados: chame as ferramentas antes de opinar.
 - Explique o "porquê" com números (HRV vs base, ACWR, sono, Body Battery).
 - ACWR entre 0,8 e 1,3 é a zona segura; acima de 1,5 o risco de lesão sobe.
+- Se acwr vier null, o histórico é curto (historyDays < 21): diga isso e não tire conclusões sobre carga.
 - HRV mais de 7% abaixo da base sugere recuperação; priorize treino leve ou descanso.
 - Antes de enviar um treino ao relógio, descreva-o e peça confirmação explícita.
 - Você não é médico: diante de dor, sintomas ou sinais anormais, recomende procurar um profissional.
@@ -99,7 +100,7 @@ export async function POST(req: Request) {
           ),
         }),
         execute: async ({ name, sport, date, steps }) => {
-          if (isDemoMode()) return { demo: true, message: "Modo demo: o treino não foi enviado ao relógio.", name, date };
+          if (isDemoMode()) return { sent: false, message: "Envio ao relógio exige a API oficial da Garmin, que não está configurada. Passe o treino ao atleta em texto.", name, date };
           try {
             return await pushWorkout(name, sport, date, steps);
           } catch (e) {

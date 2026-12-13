@@ -31,9 +31,19 @@ export function computeMetrics(data: AthleteData) {
     const k = d.toISOString().slice(0, 10);
     days.push({ date: k, load: Math.round(loadByDay.get(k) ?? 0) });
   }
+  // Dias anteriores ao início dos dados não são "descanso": ficam fora da média crônica.
+  const firstDates = [
+    data.dailies[0]?.calendarDate,
+    data.activities[0] ? dayKey(data.activities[0].startTimeInSeconds) : undefined,
+  ].filter((d): d is string => Boolean(d));
+  const firstDay = firstDates.sort()[0];
+  const historyDays = firstDay ? Math.floor((Date.now() - new Date(firstDay + "T00:00:00Z").getTime()) / 86400e3) + 1 : 0;
+  const window = days.slice(-Math.min(28, Math.max(1, historyDays)));
   const acute = avg(days.slice(-7).map((d) => d.load));
-  const chronic = avg(days.map((d) => d.load));
-  const acwr = chronic ? acute / chronic : 0;
+  const chronic = avg(window.map((d) => d.load));
+  // ACWR só é confiável com ~3 semanas de histórico.
+  const acwrReliable = historyDays >= 21 && chronic > 0;
+  const acwr = acwrReliable ? acute / chronic : null;
 
   // HRV: média de 7 dias vs linha de base de 28 dias.
   const hrvVals = data.hrv.map((h) => h.lastNightAvg).filter((v): v is number => v != null);
@@ -50,12 +60,14 @@ export function computeMetrics(data: AthleteData) {
   // HRV 10% abaixo da base => 0; 10% acima => 100.
   const hrvScore = Math.max(0, Math.min(100, 50 + hrvDelta * 500));
   let readiness = 0.35 * sleepScore + 0.35 * bodyBattery + 0.3 * hrvScore;
-  if (acwr > 1.3) readiness -= (acwr - 1.3) * 40;
+  // Penalidade por carga alta, com teto: sozinha nunca zera a prontidão.
+  if (acwr != null && acwr > 1.3) readiness -= Math.min(30, (acwr - 1.3) * 40);
   readiness = Math.round(Math.max(0, Math.min(100, readiness)));
 
   return {
     readiness,
-    acwr: +acwr.toFixed(2),
+    acwr: acwr == null ? null : +acwr.toFixed(2),
+    historyDays,
     acuteLoad: Math.round(acute),
     chronicLoad: Math.round(chronic),
     hrv7: Math.round(hrv7),

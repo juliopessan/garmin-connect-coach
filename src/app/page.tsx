@@ -4,9 +4,8 @@ import Chat from "@/components/Chat";
 import { Dashboard } from "@/components/Dashboard";
 import { Header } from "@/components/Header";
 import { SpinningVerbs } from "@/components/motion/SpinningVerbs";
-import { getAthleteData } from "@/lib/data";
+import { getAthleteData, officialApiAvailable } from "@/lib/data";
 import { computeMetrics } from "@/lib/coach/metrics";
-import { isDemoMode } from "@/lib/garmin/config";
 import { store } from "@/lib/store";
 
 const LOADING_VERBS = ["Sincronizando o relógio", "Buscando seus treinos", "Lendo a noite de sono", "Calculando prontidão"];
@@ -30,10 +29,12 @@ export default function Home() {
 async function Content() {
   await connection();
   const data = await getAthleteData();
-  const connected = !isDemoMode() && Boolean(await store.getTokens());
+  const official = officialApiAvailable();
+  const connected = official && Boolean(await store.getTokens());
+  const meta = await store.getSyncMeta();
   return (
     <>
-      <Header connected={connected} demo={data.source === "demo"} />
+      <Header connected={connected} official={official} demo={data.source === "demo"} lastSyncAt={meta.lastSyncAt} />
       <Dashboard m={computeMetrics(data)} />
       <Chat />
     </>

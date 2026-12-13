@@ -4,25 +4,38 @@ import { store } from "./store";
 import type { ActivitySummary, AthleteData, DailySummary, HrvSummary, SleepSummary } from "./garmin/types";
 
 const byDate = <T extends { calendarDate: string }>(a: T, b: T) => a.calendarDate.localeCompare(b.calendarDate);
+const byStart = (a: ActivitySummary, b: ActivitySummary) => a.startTimeInSeconds - b.startTimeInSeconds;
 
-/** Ponto único de leitura: demo ou dados recebidos da Garmin via webhook/backfill. */
+/**
+ * Ponto único de leitura.
+ * Há dados reais quando existem resumos diários no banco, vindos do sincronizador
+ * (acesso pessoal) ou dos webhooks da API oficial. Sem eles, o app usa o modo demo.
+ * Corridas gravadas pelo GPS do celular entram nos dois casos.
+ */
 export async function getAthleteData(): Promise<AthleteData> {
-  // Corridas gravadas pelo GPS do celular entram sempre, inclusive no modo demo.
-  const phone = (await store.listSummaries<ActivitySummary & { source?: string }>("activities")).filter(
-    (a) => a.source === "phone-gps",
-  );
-  if (isDemoMode() || !(await store.getTokens())) {
-    const demo = mockAthleteData();
-    demo.activities = [...demo.activities, ...phone].sort((a, b) => a.startTimeInSeconds - b.startTimeInSeconds);
-    return demo;
+  const [dailies, sleeps, hrv, activities] = await Promise.all([
+    store.listSummaries<DailySummary>("dailies"),
+    store.listSummaries<SleepSummary>("sleeps"),
+    store.listSummaries<HrvSummary>("hrv"),
+    store.listSummaries<ActivitySummary & { source?: string }>("activities"),
+  ]);
+
+  const forcedDemo = process.env.GARMIN_DEMO === "1";
+  if (!forcedDemo && dailies.length > 0) {
+    return {
+      source: "garmin",
+      dailies: dailies.sort(byDate),
+      sleeps: sleeps.sort(byDate),
+      hrv: hrv.sort(byDate),
+      activities: activities.sort(byStart),
+    };
   }
-  return {
-    source: "garmin",
-    dailies: (await store.listSummaries<DailySummary>("dailies")).sort(byDate),
-    sleeps: (await store.listSummaries<SleepSummary>("sleeps")).sort(byDate),
-    hrv: (await store.listSummaries<HrvSummary>("hrv")).sort(byDate),
-    activities: (await store.listSummaries<ActivitySummary>("activities")).sort(
-      (a, b) => a.startTimeInSeconds - b.startTimeInSeconds,
-    ),
-  };
+
+  const demo = mockAthleteData();
+  const phone = activities.filter((a) => a.source === "phone-gps");
+  demo.activities = [...demo.activities, ...phone].sort(byStart);
+  return demo;
 }
+
+/** O botão "Conectar Garmin" (OAuth oficial) só aparece com credenciais do programa de desenvolvedor. */
+export const officialApiAvailable = () => !isDemoMode();
