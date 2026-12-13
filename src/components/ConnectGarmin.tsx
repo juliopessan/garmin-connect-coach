@@ -35,7 +35,7 @@ export function ConnectGarmin() {
     setStep({ kind: "closed" });
   };
 
-  function waitForImport(requestedAt: number, startedAt = Date.now()) {
+  function waitForImport(requestedAt: number) {
     timer.current = setTimeout(async () => {
       try {
         const s = await (await fetch("/api/sync", { cache: "no-store" })).json();
@@ -46,11 +46,11 @@ export function ConnectGarmin() {
       } catch {
         /* tenta de novo */
       }
-      if (Date.now() - startedAt > 6 * 60 * 1000) {
+      if (Date.now() - requestedAt > 6 * 60 * 1000) {
         setStep({ kind: "done", note: "A importação está demorando. Os dados aparecem assim que o GitHub Actions terminar." });
         return;
       }
-      waitForImport(requestedAt, startedAt);
+      waitForImport(requestedAt);
     }, 5000);
   }
 

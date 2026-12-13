@@ -57,6 +57,11 @@ export function mockCoachModel() {
             { type: "text-end", id: "t1" },
             { type: "finish", finishReason: { unified: "stop", raw: undefined }, usage },
           ]
+        : flat.includes("monte um plano")
+          ? [
+              { type: "tool-call", toolCallId: "call-plan", toolName: "createTrainingPlan", input: JSON.stringify({ goal: "meia", daysPerWeek: 4, longRunDay: 6 }) },
+              { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage },
+            ]
         : [
             { type: "tool-call", toolCallId: "call-1", toolName: "getReadiness", input: "{}" },
             { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage },

@@ -1,6 +1,7 @@
 "use client";
 import { useChat } from "@ai-sdk/react";
 import { AnimatePresence, motion } from "motion/react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SpinningVerbs, TOOL_VERBS } from "./motion/SpinningVerbs";
 import { Markdown } from "./Markdown";
@@ -15,6 +16,9 @@ const TOOL_DONE: Record<string, string> = {
   getReadiness: "Prontidão analisada",
   getRecentActivities: "Treinos revisados",
   getSleepAndRecovery: "Sono e HRV lidos",
+  getTrainingPlan: "Plano consultado",
+  createTrainingPlan: "Plano criado",
+  adjustPlanDay: "Plano ajustado",
   sendWorkoutToWatch: "Treino enviado",
 };
 
@@ -22,6 +26,22 @@ export default function Chat() {
   const { messages, sendMessage, status, error, stop } = useChat();
   const [input, setInput] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const refreshed = useRef(new Set<string>());
+
+  // Quando o coach cria ou ajusta o plano, atualiza o painel (uma vez por chamada).
+  useEffect(() => {
+    for (const m of messages)
+      for (const p of m.parts) {
+        if ((p.type === "tool-createTrainingPlan" || p.type === "tool-adjustPlanDay") && "state" in p && p.state === "output-available") {
+          const id = (p as { toolCallId: string }).toolCallId;
+          if (!refreshed.current.has(id)) {
+            refreshed.current.add(id);
+            router.refresh();
+          }
+        }
+      }
+  }, [messages, router]);
   const busy = status === "submitted" || status === "streaming";
   const send = (text: string) => {
     if (text.trim() && !busy) {

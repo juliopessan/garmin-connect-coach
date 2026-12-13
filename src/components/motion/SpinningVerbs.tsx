@@ -25,6 +25,9 @@ export const TOOL_VERBS: Record<string, string[]> = {
   getReadiness: ["Medindo prontidão", "Calculando ACWR", "Checando Body Battery"],
   getRecentActivities: ["Revendo seus treinos", "Somando quilômetros", "Lendo frequência cardíaca"],
   getSleepAndRecovery: ["Analisando o sono", "Lendo HRV noturno", "Checando recuperação"],
+  getTrainingPlan: ["Abrindo seu plano", "Conferindo a semana"],
+  createTrainingPlan: ["Montando a semana", "Calculando volume", "Espaçando os treinos fortes"],
+  adjustPlanDay: ["Ajustando o plano", "Reorganizando a semana"],
   sendWorkoutToWatch: ["Montando o treino", "Sincronizando com o relógio", "Enviando à Garmin"],
 };
 

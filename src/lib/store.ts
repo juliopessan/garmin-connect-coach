@@ -1,5 +1,6 @@
 import { createClient, type Client } from "@libsql/client";
 import type { SummaryKind } from "./garmin/types";
+import type { TrainingPlan } from "./coach/plan";
 
 /**
  * Armazenamento em SQLite (libSQL).
@@ -67,7 +68,7 @@ async function db(): Promise<Client> {
   return _client;
 }
 
-const K = { oauth: "oauth-tokens", session: "garmin-session", meta: "sync-meta", mfa: "garmin-mfa-pending" };
+const K = { oauth: "oauth-tokens", session: "garmin-session", meta: "sync-meta", mfa: "garmin-mfa-pending", plan: "training-plan" };
 
 async function getJson<T>(key: string): Promise<T | undefined> {
   const rs = await (await db()).execute({ sql: "SELECT value FROM kv WHERE key = ?", args: [key] });
@@ -100,6 +101,9 @@ export const store = {
   // Login com verificação em duas etapas em andamento (cookies da Garmin; expira em minutos).
   getMfaPending: () => getJson<{ clientState: unknown; expiresAt: number }>(K.mfa),
   setMfaPending: (v: { clientState: unknown; expiresAt: number } | undefined) => setJson(K.mfa, v),
+
+  getPlan: () => getJson<TrainingPlan>(K.plan),
+  setPlan: (p: TrainingPlan | undefined) => setJson(K.plan, p),
 
   getSyncMeta: async () => (await getJson<SyncMeta>(K.meta)) ?? {},
   setSyncMeta: (m: SyncMeta) => setJson(K.meta, m),
