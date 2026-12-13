@@ -9,7 +9,7 @@ function ago(ms: number) {
   return h < 48 ? `há ${h} h` : `há ${Math.round(h / 24)} dias`;
 }
 
-export function Header({ connected, official, demo, lastSyncAt }: { connected: boolean; official: boolean; demo: boolean; lastSyncAt?: number }) {
+export function Header({ connected, official, demo, lastSyncAt, canLogout }: { connected: boolean; official: boolean; demo: boolean; lastSyncAt?: number; canLogout?: boolean }) {
   return (
     <motion.header
       initial={{ opacity: 0, y: -12 }}
@@ -48,6 +48,13 @@ export function Header({ connected, official, demo, lastSyncAt }: { connected: b
                 animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 2.4, repeat: Infinity }} />
               Garmin sincronizado {ago(lastSyncAt)}
             </span>
+          )}
+          {canLogout && (
+            <form action="/api/logout" method="post">
+              <motion.button whileTap={{ scale: 0.96 }} aria-label="Sair" title="Sair" className="glass rounded-xl px-3 py-2 text-sm text-zinc-300">
+                Sair
+              </motion.button>
+            </form>
           )}
           {!official ? null : connected ? (
             <form action="/api/auth/garmin/disconnect" method="post">

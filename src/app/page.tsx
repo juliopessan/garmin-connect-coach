@@ -7,6 +7,7 @@ import { SpinningVerbs } from "@/components/motion/SpinningVerbs";
 import { getAthleteData, officialApiAvailable } from "@/lib/data";
 import { computeMetrics } from "@/lib/coach/metrics";
 import { store } from "@/lib/store";
+import { authConfigured } from "@/lib/auth";
 
 const LOADING_VERBS = ["Sincronizando o relógio", "Buscando seus treinos", "Lendo a noite de sono", "Calculando prontidão"];
 
@@ -34,7 +35,7 @@ async function Content() {
   const meta = await store.getSyncMeta();
   return (
     <>
-      <Header connected={connected} official={official} demo={data.source === "demo"} lastSyncAt={meta.lastSyncAt} />
+      <Header connected={connected} official={official} demo={data.source === "demo"} lastSyncAt={meta.lastSyncAt} canLogout={authConfigured()} />
       <Dashboard m={computeMetrics(data)} />
       <Chat />
     </>

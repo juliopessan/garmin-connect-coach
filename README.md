@@ -20,6 +20,7 @@ ou *"monte meu treino de amanhã"*, sempre consultando os números antes de opin
 | 💬 **Coach com IA** | Chat com Claude Haiku 5.5 que consulta seus dados por ferramentas e explica o "porquê" com números |
 | 📍 **GPS do celular** | Grava corridas pelo navegador, para pulseiras sem GPS (ex.: Cirqa Band) |
 | 🔄 **Sincronização automática** | GitHub Actions puxa os dados do Garmin Connect de hora em hora |
+| 🔒 **Protegido por senha** | Login com senha única; na Vercel, sem senha configurada, o app fica fechado |
 | 🎞️ **Interface animada** | Motion (Framer Motion), verbos giratórios enquanto o coach pensa, e respeito a "reduzir movimento" |
 
 Sem dados sincronizados, o app roda em **modo demo** com 6 semanas de dados simulados.
@@ -65,6 +66,7 @@ Isso cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`. As tabelas são criadas soz
 
 | Variável | Obrigatória | Para quê |
 |---|---|---|
+| `APP_PASSWORD` | ✅ | Senha do painel (mínimo 12 caracteres). **Sem ela o app fica fechado** |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | ✅ | Banco (criadas pelo passo 1) |
 | `INGEST_SECRET` | ✅ | Senha do sincronizador. Gere com `openssl rand -hex 32` (mínimo 24 caracteres) |
 | `ANTHROPIC_API_KEY` | ⚠️ um dos dois | Chat do coach direto pela Anthropic (tem prioridade) |
@@ -121,11 +123,22 @@ Scripts: `npm run dev` · `npm run build` · `npm run lint`
 |---|---|---|---|
 | `/api/ingest` | `POST` | `Bearer INGEST_SECRET` | Recebe `dailies`, `sleeps`, `hrv` e `activities` (upsert, sem duplicar) |
 | `/api/ingest/session` | `GET` `PUT` `DELETE` | `Bearer INGEST_SECRET` | Lê, grava ou apaga a sessão do Garmin Connect |
-| `/api/activities` | `POST` | — | Salva uma atividade gravada pelo GPS do celular |
-| `/api/chat` | `POST` | — | Conversa com o coach (stream do AI SDK) |
+| `/api/login`, `/api/logout` | `POST` | — | Entra (senha) e sai |
+| `/api/activities` | `POST` | sessão | Salva uma atividade gravada pelo GPS do celular |
+| `/api/chat` | `POST` | sessão | Conversa com o coach (stream do AI SDK) |
 | `/api/auth/garmin/*`, `/api/garmin/webhook/*` | | | API **oficial** da Garmin (opcional, veja abaixo) |
 
 ---
+
+## 🔒 Segurança
+
+- **Senha única** (`APP_PASSWORD`) protege páginas e APIs. A sessão é um cookie `HttpOnly`
+  assinado (HMAC) que vale 30 dias. Trocar a senha derruba todas as sessões.
+- **Fechado por padrão na Vercel:** sem `APP_PASSWORD` (ou com menos de 12 caracteres), ninguém entra.
+- `src/proxy.ts` barra tudo sem sessão. As rotas sensíveis conferem a sessão de novo (defesa em profundidade).
+- Ficam de fora do login só as rotas com autenticação própria: `/api/ingest` (`INGEST_SECRET`)
+  e `/api/garmin/webhook` (API oficial).
+- Senha errada leva ~0,8 s para responder, o que torna a tentativa e erro lenta.
 
 ## 📐 As métricas
 
@@ -149,7 +162,9 @@ sync/
 .github/workflows/
   garmin-sync.yml        agenda a sincronização (de hora em hora)
 src/
+  proxy.ts               exige login em todo o app
   app/
+    login/               tela de senha
     page.tsx             painel
     gravar/              gravador de GPS do celular
     api/ingest/          entrada do sincronizador (protegida)
@@ -159,6 +174,7 @@ src/
     motion/              SpinningVerbs, ReadinessRing, LoadChart, AnimatedNumber
   lib/
     store.ts             SQLite (libSQL/Turso)
+    auth.ts              senha e sessão assinada
     data.ts              escolhe dados reais ou demo
     coach/metrics.ts     TRIMP, ACWR, prontidão
     coach/model.ts       escolhe a IA (Anthropic direto ou AI Gateway) e traduz erros
@@ -174,6 +190,7 @@ src/
 | Workflow: *"O app recusou o INGEST_SECRET (401)"* | Segredo diferente na Vercel e no GitHub, ou sem redeploy | Igualar os dois valores e fazer redeploy |
 | Workflow: *"O app ainda não tem sessão"* | Login não foi feito (ou o banco mudou) | Rodar `garmin_login.py` |
 | Workflow: *"Sessão do Garmin expirada"* | Tokens revogados ou login da Garmin mudou | Rodar `garmin_login.py` de novo; se persistir, atualizar `garminconnect` |
+| Tela "Acesso fechado" | `APP_PASSWORD` não definida na Vercel | Definir (mínimo 12 caracteres) e fazer redeploy |
 | Painel continua em modo demo | Nenhuma sincronização chegou | Ver o log do workflow no GitHub Actions |
 | Dados somem depois de um tempo | Turso não conectado (o app caiu no `/tmp`) | Conectar o Turso (passo 1) |
 | Chat: *"pede um cartão cadastrado"* | AI Gateway exige cartão para os créditos gratuitos | Cadastrar cartão no AI Gateway **ou** definir `ANTHROPIC_API_KEY` |
@@ -197,7 +214,6 @@ Confira os endpoints em `src/lib/garmin/config.ts` com a documentação que a Ga
 ## 🗺️ Próximos passos
 
 - [ ] Enviar treinos ao relógio pelo acesso pessoal (`garminconnect` também cria treinos)
-- [ ] Proteger o painel com login (hoje qualquer pessoa com a URL vê os seus números)
 - [ ] Gravação de GPS em segundo plano (PWA ou app nativo)
 - [ ] Histórico do chat salvo no banco
 

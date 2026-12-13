@@ -13,6 +13,7 @@ import { computeMetrics } from "@/lib/coach/metrics";
 import { pushWorkout } from "@/lib/garmin/client";
 import { isDemoMode } from "@/lib/garmin/config";
 import { coachModel, friendlyAiError } from "@/lib/coach/model";
+import { requestIsAuthorized } from "@/lib/auth";
 
 const systemPrompt = () => `Você é o Garmin Coach, um treinador de endurance experiente, direto e encorajador.
 Responda em português do Brasil.
@@ -26,6 +27,7 @@ Responda em português do Brasil.
 Hoje é ${new Date().toISOString().slice(0, 10)}.`;
 
 export async function POST(req: Request) {
+  if (!requestIsAuthorized(req)) return Response.json({ error: "faça login" }, { status: 401 });
   const { messages }: { messages: UIMessage[] } = await req.json();
   const coach = await coachModel();
 
