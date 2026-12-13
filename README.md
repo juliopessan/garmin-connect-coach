@@ -14,6 +14,10 @@ ou *"monte meu treino de amanhã"*, sempre consultando os números antes de opin
 
 | | |
 |---|---|
+| 📅 **Plano semanal adaptativo** | Monta 7 dias pelo seu objetivo e volume real; todo dia, se houver fadiga, o treino forte vira leve, com o motivo |
+| ❓ **"Por quê?" em cada número** | Toque num card para ver a conta, as parcelas e a tendência; o app avisa quando os dados se contradizem |
+| ☀️ **Briefing matinal** | Resumo do dia com o treino, como notificação no celular (grátis, sem conta) e no topo do painel |
+| 🍎 **Apple Health** | Pelo app Atalhos do iPhone, sem instalar nada; mesclado com o Garmin sem duplicar |
 | 🟢 **Prontidão do dia** | Nota de 0 a 100 combinando sono, Body Battery e HRV, com penalidade se a carga estiver alta |
 | ⚖️ **Carga de treino (ACWR)** | Relação entre a carga dos últimos 7 dias e a dos últimos 28; zona segura entre 0,8 e 1,3 |
 | 📈 **Gráfico de 28 dias** | Carga diária (TRIMP) interativa |
@@ -73,6 +77,8 @@ Isso cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`. As tabelas são criadas soz
 | *(AI Gateway)* | ⚠️ um dos dois | Na Vercel autentica sozinho, mas exige **cartão cadastrado** no AI Gateway, mesmo para os créditos gratuitos. Localmente: `AI_GATEWAY_API_KEY` |
 | `APP_URL` | ✅ | `https://garmin-connect-coach.vercel.app` |
 | `GITHUB_SYNC_TOKEN` | — | Botão "Sincronizar Garmin" (veja o passo 6) |
+| `ATHLETE_TZ` | — | Seu fuso (padrão `America/Sao_Paulo`) |
+| `BRIEFING_HOUR` | — | Hora do briefing (padrão 7) |
 | `COACH_MODEL` | — | Modelo do coach (padrão: Claude Haiku 5.5). Ex.: `anthropic/claude-sonnet-5.5` |
 | `GARMIN_DEMO` | — | `1` força o modo demo |
 
@@ -146,11 +152,46 @@ Scripts: `npm run dev` · `npm run build` · `npm run lint`
 | `/api/activities` | `POST` | sessão | Salva uma atividade gravada pelo GPS do celular |
 | `/api/chat` | `POST` | sessão | Conversa com o coach (stream do AI SDK) |
 | `/api/sync` | `GET` `POST` | sessão | Estado da sincronização / dispara o workflow agora |
+| `/api/plan` | `GET` `POST` `DELETE` | sessão | Plano da semana (com ajustes do dia) / cria / apaga |
+| `/api/health/apple` | `POST` | `Bearer` token do Atalho | Recebe o resumo diário do Apple Health |
+| `/api/health/apple/token` | `GET` `POST` `DELETE` | sessão | Estado / gera token novo / desconecta |
+| `/api/briefing` | `GET` | sessão, token do Atalho ou `INGEST_SECRET` | Briefing do dia (JSON ou `?format=text`) |
+| `/api/briefing/dispatch` | `POST` | `INGEST_SECRET` | Envia o briefing (uma vez por dia; `?force=1` para testar) |
+| `/api/push/subscribe` | `GET` `POST` `DELETE` | sessão | Registra o aparelho para notificações |
 | `/api/garmin/connect` | `POST` `DELETE` | sessão | Conecta a conta Garmin (e-mail, senha e código) / desconecta |
 | `/api/garmin_login` | `POST` | `Bearer INGEST_SECRET` | Função Python que faz o login na Garmin (só o servidor chama) |
 | `/api/auth/garmin/*`, `/api/garmin/webhook/*` | | | API **oficial** da Garmin (opcional, veja abaixo) |
 
 ---
+
+## 📅 Plano semanal adaptativo
+
+- Escolha objetivo (base, 5 km, 10 km, meia, maratona), dias por semana e dia do longão, no painel ou pedindo ao coach.
+- O volume parte da média das últimas 4 semanas (+5%, ou mantém se o ACWR passar de 1,3).
+  Se os dias pedidos não couberem com segurança, o plano usa menos dias e explica.
+- Treinos fortes nunca caem em dias seguidos, nem na virada da semana.
+- **Ajuste diário (só reduz carga):** com prontidão, HRV, sono ou ACWR indicando fadiga, o treino
+  forte de hoje vira leve, regenerativo ou descanso, e o longão é encurtado. O motivo aparece com os números.
+- Depois de 7 dias, o próximo plano é gerado sozinho, com o volume recalculado pelo que você treinou.
+
+## 🍎 Apple Health (app Atalhos)
+
+O Apple Health não tem API na web; os dados saem do iPhone por um **Atalho** que roda todo dia.
+No app: **Fontes de dados → Configurar Apple Health** gera o token (mostrado uma vez) e mostra o passo a passo.
+
+- Envia: passos, FC de repouso, HRV, sono, energia ativa e, opcionalmente, treinos.
+- Mesclagem: o Garmin tem prioridade, e o Apple completa o que faltar.
+- HRV: Apple (SDNN) e Garmin (RMSSD) usam escalas diferentes, então a base usa só a fonte mais recente.
+- Treinos repetidos (mesmo horário, duração parecida) contam uma vez só.
+- O Apple Health não tem score de sono: o app estima pela duração e mostra "estimado".
+
+## ☀️ Briefing matinal
+
+- Card "Bom dia" no topo do painel, com prontidão, sono, HRV, treino do dia (e ajuste) e alertas.
+- **Notificação no celular** (Web Push, grátis): toque em "Receber todo dia às 7h".
+  No iPhone, instale antes: Compartilhar → **Adicionar à Tela de Início**, e ative pelo app instalado.
+- Enviado uma vez por dia pelo workflow do GitHub Actions, a partir de `BRIEFING_HOUR` (padrão 7h, fuso `ATHLETE_TZ`).
+- Plano B no iPhone: um Atalho pode buscar `GET /api/briefing?format=text` (com o token do Apple Health) e mostrar como notificação.
 
 ## 🔒 Segurança
 
@@ -202,6 +243,11 @@ src/
     data.ts              escolhe dados reais ou demo
     coach/metrics.ts     TRIMP, ACWR, prontidão
     coach/model.ts       escolhe a IA (Anthropic direto ou AI Gateway) e traduz erros
+    coach/plan.ts        plano semanal e ajuste diário (regras testáveis, sem IA)
+    coach/explain.ts     "por quê?" de cada métrica e detector de contradições
+    coach/briefing.ts    briefing matinal
+    apple-health.ts      recebimento do Atalho, mesclagem e deduplicação
+    push.ts              notificações Web Push (chaves geradas e guardadas no banco)
     garmin/              tipos, dados demo e cliente da API oficial
 ```
 
@@ -242,7 +288,7 @@ Confira os endpoints em `src/lib/garmin/config.ts` com a documentação que a Ga
 
 ## 🗺️ Próximos passos
 
-- [ ] Enviar treinos ao relógio pelo acesso pessoal (`garminconnect` também cria treinos)
+- [ ] Enviar treinos do plano ao relógio pelo acesso pessoal (`garminconnect` também cria treinos)
 - [ ] Gravação de GPS em segundo plano (PWA ou app nativo)
 - [ ] Histórico do chat salvo no banco
 

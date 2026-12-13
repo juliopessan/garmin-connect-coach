@@ -35,3 +35,11 @@ jobs:
           INGEST_SECRET: ${{ secrets.INGEST_SECRET }}
           SYNC_DAYS: ${{ github.event.inputs.days || '3' }}
         run: python garmin_sync.py
+      - name: Briefing matinal (uma vez por dia, a partir das 7h)
+        if: always()
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          INGEST_SECRET: ${{ secrets.INGEST_SECRET }}
+        run: |
+          curl -fsS -X POST "$APP_URL/api/briefing/dispatch" \
+            -H "Authorization: Bearer $INGEST_SECRET" || echo "briefing não enviado (veja o log acima)"

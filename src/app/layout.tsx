@@ -16,6 +16,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Garmin Coach",
   description: "Treinador com IA que lê seus dados da Garmin",
+  appleWebApp: { capable: true, title: "Coach", statusBarStyle: "black-translucent" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

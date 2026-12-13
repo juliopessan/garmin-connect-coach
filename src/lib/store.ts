@@ -68,7 +68,7 @@ async function db(): Promise<Client> {
   return _client;
 }
 
-const K = { oauth: "oauth-tokens", session: "garmin-session", meta: "sync-meta", mfa: "garmin-mfa-pending", plan: "training-plan", apple: "apple-health" };
+const K = { oauth: "oauth-tokens", session: "garmin-session", meta: "sync-meta", mfa: "garmin-mfa-pending", plan: "training-plan", apple: "apple-health", vapid: "vapid-keys", push: "push-subscriptions", briefing: "briefing-sent" };
 
 async function getJson<T>(key: string): Promise<T | undefined> {
   const rs = await (await db()).execute({ sql: "SELECT value FROM kv WHERE key = ?", args: [key] });
@@ -107,6 +107,14 @@ export const store = {
 
   getAppleHealth: () => getJson<{ tokenHash: string; createdAt: number; lastReceivedAt?: number }>(K.apple),
   setAppleHealth: (v: { tokenHash: string; createdAt: number; lastReceivedAt?: number } | undefined) => setJson(K.apple, v),
+
+  getVapid: () => getJson<{ publicKey: string; privateKey: string }>(K.vapid),
+  setVapid: (v: { publicKey: string; privateKey: string }) => setJson(K.vapid, v),
+  getPushSubscriptions: async () => (await getJson<import("web-push").PushSubscription[]>(K.push)) ?? [],
+  setPushSubscriptions: (v: import("web-push").PushSubscription[]) => setJson(K.push, v),
+  /** Data (YYYY-MM-DD) do último briefing enviado: garante um por dia. */
+  getBriefingSent: () => getJson<string>(K.briefing),
+  setBriefingSent: (date: string) => setJson(K.briefing, date),
 
   getSyncMeta: async () => (await getJson<SyncMeta>(K.meta)) ?? {},
   setSyncMeta: (m: SyncMeta) => setJson(K.meta, m),
