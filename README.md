@@ -1,59 +1,202 @@
-# Garmin Coach 🏃
+# ⌚ Garmin Coach
 
-Treinador pessoal com IA (Claude via Vercel AI Gateway) que lê sono, HRV, Body Battery,
-FC de repouso e treinos do Garmin Connect, calcula prontidão e carga (ACWR) e conversa sobre o plano.
+**Um treinador pessoal com IA que lê os seus dados do Garmin Connect e conversa com você sobre o treino.**
 
-## Arquitetura (uso pessoal)
+Sono, HRV, Body Battery, frequência cardíaca de repouso e atividades viram um painel de
+prontidão e carga de treino. Um coach (Claude) responde perguntas como *"estou treinando demais?"*
+ou *"monte meu treino de amanhã"*, sempre consultando os números antes de opinar.
 
-```
-Garmin Connect ──(garminconnect, GitHub Actions de hora em hora)──▶ /api/ingest ──▶ SQLite (Turso)
-                                                                                     │
-Celular (GPS) ──▶ /api/activities ───────────────────────────────────────────────────┤
-                                                                                     ▼
-                                                              Painel + Coach (Claude)
-```
+🔗 **Produção:** https://garmin-connect-coach.vercel.app
 
-- **Banco:** SQLite. Local: `.data/coach.db`. Produção: Turso (SQLite hospedado).
-- **Garmin:** acesso **não oficial** via [`garminconnect`](https://github.com/cyberjunky/python-garminconnect),
-  para uso pessoal. Não é autorizado pela Garmin e pode quebrar quando ela mudar o login.
-- A senha do Garmin **nunca** sai do seu computador; o app guarda só a sessão (tokens),
-  que o sincronizador renova e grava de volta a cada execução.
+---
 
-## Configuração (uma vez)
+## ✨ O que ele faz
 
-1. **Banco:** na Vercel, *Storage / Marketplace* → **Turso** → conecte ao projeto
-   (cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`).
-2. **Senha do sincronizador:** gere com `openssl rand -hex 32` e salve como `INGEST_SECRET`
-   nas variáveis da Vercel **e** como secret do repositório no GitHub.
-3. **Secrets do GitHub** (*Settings → Secrets and variables → Actions*):
-   `APP_URL` = `https://garmin-connect-coach.vercel.app` e `INGEST_SECRET`.
-4. **Redeploy** na Vercel (variáveis novas só valem no próximo deploy).
-5. **Login no Garmin**, no seu computador:
-   ```bash
-   pip install -r sync/requirements.txt
-   cd sync && APP_URL=https://garmin-connect-coach.vercel.app INGEST_SECRET=... python garmin_login.py
-   ```
-6. **Primeira sincronização:** GitHub → *Actions* → *Garmin sync* → *Run workflow* com `28` dias.
-   Depois roda sozinho a cada hora.
-
-Se a sessão expirar, o workflow falha com a mensagem "rode garmin_login.py de novo".
-
-## Rodar local
-```bash
-cp .env.example .env.local
-npm install && npm run dev
-```
-Sem dados sincronizados, o app fica em **modo demo**. O chat precisa de `AI_GATEWAY_API_KEY`.
-
-## Peças
-| Caminho | O que faz |
+| | |
 |---|---|
-| `sync/garmin_login.py` | Login único (com MFA) e envio da sessão ao app |
-| `sync/garmin_sync.py` | Baixa os dados do Garmin Connect e envia para `/api/ingest` |
-| `.github/workflows/garmin-sync.yml` | Agenda a sincronização (de hora em hora) |
-| `src/app/api/ingest` | Recebe dados e guarda a sessão (protegido por `INGEST_SECRET`) |
-| `src/lib/store.ts` | SQLite (libSQL/Turso) |
-| `src/app/gravar` | GPS do celular para pulseiras sem GPS |
-| `src/lib/coach/metrics.ts` | TRIMP, ACWR (só com ≥21 dias de histórico), prontidão |
-| `src/app/api/chat` | Coach (Claude) com ferramentas sobre seus dados |
-| `src/lib/garmin/oauth.ts` | API oficial (opcional, exige o programa de desenvolvedor) |
+| 🟢 **Prontidão do dia** | Nota de 0 a 100 combinando sono, Body Battery e HRV, com penalidade se a carga estiver alta |
+| ⚖️ **Carga de treino (ACWR)** | Relação entre a carga dos últimos 7 dias e a dos últimos 28; zona segura entre 0,8 e 1,3 |
+| 📈 **Gráfico de 28 dias** | Carga diária (TRIMP) interativa |
+| 💬 **Coach com IA** | Chat que consulta seus dados por ferramentas e explica o "porquê" com números |
+| 📍 **GPS do celular** | Grava corridas pelo navegador, para pulseiras sem GPS (ex.: Cirqa Band) |
+| 🔄 **Sincronização automática** | GitHub Actions puxa os dados do Garmin Connect de hora em hora |
+| 🎞️ **Interface animada** | Motion (Framer Motion), verbos giratórios enquanto o coach pensa, e respeito a "reduzir movimento" |
+
+Sem dados sincronizados, o app roda em **modo demo** com 6 semanas de dados simulados.
+
+---
+
+## 🧭 Como funciona
+
+```
+                   (seu computador, uma vez)
+                   sync/garmin_login.py ──── sessão ───┐
+                                                       ▼
+ Garmin Connect ◀── sync/garmin_sync.py ──▶ POST /api/ingest ──▶ SQLite (Turso)
+                   (GitHub Actions, 1x/hora)                         │
+                                                                     │
+ Celular (GPS) ─────────────────────────▶ POST /api/activities ──────┤
+                                                                     ▼
+                                              Painel + Coach (Claude via AI Gateway)
+```
+
+- **Banco:** SQLite. Em desenvolvimento, um arquivo em `.data/coach.db`; em produção, o
+  [Turso](https://turso.tech) (SQLite hospedado), porque o disco das funções da Vercel é apagado a cada reinício.
+- **Garmin:** acesso pessoal pela biblioteca
+  [`garminconnect`](https://github.com/cyberjunky/python-garminconnect), com o seu login.
+- **Sessão:** a senha do Garmin **nunca sai do seu computador**. O app guarda só a sessão (tokens),
+  e o sincronizador grava de volta a versão renovada a cada execução.
+- **IA:** Claude via [Vercel AI Gateway](https://vercel.com/docs/ai-gateway), com o
+  [AI SDK](https://ai-sdk.dev).
+
+> ⚠️ **Acesso não oficial.** A `garminconnect` não é autorizada pela Garmin e vai contra os
+> termos de uso dela. Use só com a sua própria conta. Ela pode parar de funcionar quando a Garmin
+> mudar o login; normalmente a correção é atualizar a versão em `sync/requirements.txt`.
+
+---
+
+## 🚀 Colocando no ar
+
+### 1. Banco de dados (Turso)
+Na Vercel: **Storage → Marketplace → Turso → Connect** ao projeto.
+Isso cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`. As tabelas são criadas sozinhas no primeiro acesso.
+
+### 2. Variáveis de ambiente (Vercel → Settings → Environment Variables)
+
+| Variável | Obrigatória | Para quê |
+|---|---|---|
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | ✅ | Banco (criadas pelo passo 1) |
+| `INGEST_SECRET` | ✅ | Senha do sincronizador. Gere com `openssl rand -hex 32` (mínimo 24 caracteres) |
+| `AI_GATEWAY_API_KEY` | ✅ | Chat do coach. A conta precisa ter **cartão cadastrado** no AI Gateway, mesmo para os créditos gratuitos |
+| `APP_URL` | ✅ | `https://garmin-connect-coach.vercel.app` |
+| `COACH_MODEL` | — | Modelo do coach (padrão `anthropic/claude-sonnet-5.5`) |
+| `GARMIN_DEMO` | — | `1` força o modo demo |
+
+Depois de mudar variáveis, faça **Redeploy**: elas só valem a partir do deploy seguinte.
+
+### 3. Secrets do GitHub (Settings → Secrets and variables → Actions)
+- `APP_URL`: a mesma URL acima
+- `INGEST_SECRET`: **o mesmo valor** usado na Vercel
+
+### 4. Login no Garmin (no seu computador, uma vez)
+```bash
+pip install -r sync/requirements.txt
+cd sync
+APP_URL=https://garmin-connect-coach.vercel.app INGEST_SECRET=<o mesmo segredo> python garmin_login.py
+```
+O script pede e-mail, senha e, se você usa, o código de verificação em duas etapas.
+
+### 5. Primeira sincronização
+GitHub → **Actions → Garmin sync → Run workflow**, com `28` dias.
+Depois ele roda sozinho a cada hora (minuto 17, UTC), sincronizando os últimos 3 dias.
+
+---
+
+## 💻 Desenvolvimento local
+
+```bash
+cp .env.example .env.local     # preencha o que for usar
+npm install
+npm run dev                    # http://localhost:3000
+```
+
+Sem `TURSO_DATABASE_URL`, o banco é um arquivo SQLite em `.data/coach.db`.
+Para testar a sincronização contra o app local:
+
+```bash
+cd sync
+APP_URL=http://localhost:3000 INGEST_SECRET=<o mesmo do .env.local> python garmin_login.py
+APP_URL=http://localhost:3000 INGEST_SECRET=<...> SYNC_DAYS=7 python garmin_sync.py
+```
+
+Scripts: `npm run dev` · `npm run build` · `npm run lint`
+
+---
+
+## 🔌 API
+
+| Rota | Método | Autenticação | O que faz |
+|---|---|---|---|
+| `/api/ingest` | `POST` | `Bearer INGEST_SECRET` | Recebe `dailies`, `sleeps`, `hrv` e `activities` (upsert, sem duplicar) |
+| `/api/ingest/session` | `GET` `PUT` `DELETE` | `Bearer INGEST_SECRET` | Lê, grava ou apaga a sessão do Garmin Connect |
+| `/api/activities` | `POST` | — | Salva uma atividade gravada pelo GPS do celular |
+| `/api/chat` | `POST` | — | Conversa com o coach (stream do AI SDK) |
+| `/api/auth/garmin/*`, `/api/garmin/webhook/*` | | | API **oficial** da Garmin (opcional, veja abaixo) |
+
+---
+
+## 📐 As métricas
+
+- **Carga (TRIMP):** minutos × intensidade relativa da FC (TRIMP de Banister simplificado).
+- **ACWR:** carga média dos últimos 7 dias ÷ média dos últimos 28. Só é calculado com **21 dias ou mais de histórico**;
+  antes disso aparece como "precisa de 21 dias", para não gerar alarmes falsos.
+- **Prontidão:** 35% sono + 35% Body Battery + 30% HRV (comparado com a sua média).
+  ACWR acima de 1,3 tira até 30 pontos.
+
+São heurísticas transparentes para orientar o treino, **não diagnóstico médico**. O coach é instruído a recomendar
+um profissional diante de dor ou sintomas.
+
+---
+
+## 🗂️ Estrutura
+
+```
+sync/
+  garmin_login.py        login único (com MFA) e envio da sessão ao app
+  garmin_sync.py         baixa os dados do Garmin Connect e envia para /api/ingest
+.github/workflows/
+  garmin-sync.yml        agenda a sincronização (de hora em hora)
+src/
+  app/
+    page.tsx             painel
+    gravar/              gravador de GPS do celular
+    api/ingest/          entrada do sincronizador (protegida)
+    api/chat/            coach com ferramentas sobre os seus dados
+  components/
+    Dashboard.tsx, Chat.tsx, Header.tsx
+    motion/              SpinningVerbs, ReadinessRing, LoadChart, AnimatedNumber
+  lib/
+    store.ts             SQLite (libSQL/Turso)
+    data.ts              escolhe dados reais ou demo
+    coach/metrics.ts     TRIMP, ACWR, prontidão
+    garmin/              tipos, dados demo e cliente da API oficial
+```
+
+---
+
+## 🛠️ Problemas comuns
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| Workflow: *"O app recusou o INGEST_SECRET (401)"* | Segredo diferente na Vercel e no GitHub, ou sem redeploy | Igualar os dois valores e fazer redeploy |
+| Workflow: *"O app ainda não tem sessão"* | Login não foi feito (ou o banco mudou) | Rodar `garmin_login.py` |
+| Workflow: *"Sessão do Garmin expirada"* | Tokens revogados ou login da Garmin mudou | Rodar `garmin_login.py` de novo; se persistir, atualizar `garminconnect` |
+| Painel continua em modo demo | Nenhuma sincronização chegou | Ver o log do workflow no GitHub Actions |
+| Dados somem depois de um tempo | Turso não conectado (o app caiu no `/tmp`) | Conectar o Turso (passo 1) |
+| Chat: *"add a credit card"* | AI Gateway exige cartão para os créditos gratuitos | Cadastrar cartão no painel do AI Gateway |
+
+---
+
+## 🧩 API oficial da Garmin (opcional)
+
+Se um dia você tiver acesso ao **Garmin Connect Developer Program** (exige aprovação como empresa),
+o código para isso já existe: OAuth 2.0 com PKCE, webhooks de push da Health API e envio de treinos ao
+relógio pela Training API. Basta definir `GARMIN_CLIENT_ID` e `GARMIN_CLIENT_SECRET` e cadastrar no portal:
+
+- Redirect URI: `{APP_URL}/api/auth/garmin/callback`
+- Push: `{APP_URL}/api/garmin/webhook/{dailies|sleeps|hrv|activities}`
+
+Confira os endpoints em `src/lib/garmin/config.ts` com a documentação que a Garmin fornecer.
+
+---
+
+## 🗺️ Próximos passos
+
+- [ ] Enviar treinos ao relógio pelo acesso pessoal (`garminconnect` também cria treinos)
+- [ ] Proteger o painel com login (hoje qualquer pessoa com a URL vê os seus números)
+- [ ] Gravação de GPS em segundo plano (PWA ou app nativo)
+- [ ] Histórico do chat salvo no banco
+
+---
+
+Feito com Next.js 16, AI SDK 7, Motion, libSQL/Turso e Tailwind CSS.
