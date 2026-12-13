@@ -1,0 +1,77 @@
+import type { ActivitySummary, AthleteData } from "../garmin/types";
+
+/**
+ * Carga de treino aproximada (TRIMP de Banister simplificado):
+ * minutos × intensidade relativa da FC. Sem FC, usa só a duração.
+ */
+export function activityLoad(a: ActivitySummary, restingHr = 50, maxHr = 190) {
+  const min = a.durationInSeconds / 60;
+  if (!a.averageHeartRateInBeatsPerMinute) return min * 0.5;
+  const hrr = (a.averageHeartRateInBeatsPerMinute - restingHr) / (maxHr - restingHr);
+  return min * hrr * 0.64 * Math.exp(1.92 * hrr);
+}
+
+const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
+const dayKey = (s: number) => new Date(s * 1000).toISOString().slice(0, 10);
+
+export function computeMetrics(data: AthleteData) {
+  const maxHr = Math.max(185, ...data.activities.map((a) => a.maxHeartRateInBeatsPerMinute ?? 0));
+  const rhr = avg(data.dailies.slice(-14).map((d) => d.restingHeartRateInBeatsPerMinute ?? 50)) || 50;
+
+  // Carga diária dos últimos 28 dias.
+  const loadByDay = new Map<string, number>();
+  for (const a of data.activities) {
+    const k = dayKey(a.startTimeInSeconds);
+    loadByDay.set(k, (loadByDay.get(k) ?? 0) + activityLoad(a, rhr, maxHr));
+  }
+  const days: { date: string; load: number }[] = [];
+  for (let i = 27; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const k = d.toISOString().slice(0, 10);
+    days.push({ date: k, load: Math.round(loadByDay.get(k) ?? 0) });
+  }
+  const acute = avg(days.slice(-7).map((d) => d.load));
+  const chronic = avg(days.map((d) => d.load));
+  const acwr = chronic ? acute / chronic : 0;
+
+  // HRV: média de 7 dias vs linha de base de 28 dias.
+  const hrvVals = data.hrv.map((h) => h.lastNightAvg).filter((v): v is number => v != null);
+  const hrv7 = avg(hrvVals.slice(-7));
+  const hrvBase = avg(hrvVals.slice(-28));
+  const hrvDelta = hrvBase ? (hrv7 - hrvBase) / hrvBase : 0;
+
+  const lastSleep = data.sleeps.at(-1);
+  const lastDaily = data.dailies.at(-1);
+  const sleepScore = lastSleep?.overallSleepScore?.value ?? 70;
+  const bodyBattery = lastDaily?.bodyBatteryHighestValue ?? 70;
+
+  // Prontidão 0-100: heurística transparente, não diagnóstico.
+  // HRV 10% abaixo da base => 0; 10% acima => 100.
+  const hrvScore = Math.max(0, Math.min(100, 50 + hrvDelta * 500));
+  let readiness = 0.35 * sleepScore + 0.35 * bodyBattery + 0.3 * hrvScore;
+  if (acwr > 1.3) readiness -= (acwr - 1.3) * 40;
+  readiness = Math.round(Math.max(0, Math.min(100, readiness)));
+
+  return {
+    readiness,
+    acwr: +acwr.toFixed(2),
+    acuteLoad: Math.round(acute),
+    chronicLoad: Math.round(chronic),
+    hrv7: Math.round(hrv7),
+    hrvBaseline: Math.round(hrvBase),
+    hrvDeltaPct: Math.round(hrvDelta * 100),
+    restingHr: Math.round(rhr),
+    sleepScore,
+    sleepHours: lastSleep ? +(lastSleep.durationInSeconds / 3600).toFixed(1) : null,
+    bodyBattery,
+    loadByDay: days,
+    weekKm: Math.round(
+      data.activities
+        .filter((a) => a.startTimeInSeconds * 1000 > Date.now() - 7 * 86400e3)
+        .reduce((s, a) => s + (a.distanceInMeters ?? 0), 0) / 1000,
+    ),
+  };
+}
+
+export type CoachMetrics = ReturnType<typeof computeMetrics>;

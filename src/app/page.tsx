@@ -1,69 +1,74 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import Chat from "@/components/Chat";
+import { getAthleteData } from "@/lib/data";
+import { computeMetrics } from "@/lib/coach/metrics";
+import { isDemoMode } from "@/lib/garmin/config";
+import { store } from "@/lib/store";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <Suspense fallback={<main className="p-6 text-zinc-400">Carregando seus dados…</main>}>
+      <Dashboard />
+    </Suspense>
+  );
+}
+
+async function Dashboard() {
+  await connection();
+  const data = await getAthleteData();
+  const m = computeMetrics(data);
+  const connected = !isDemoMode() && Boolean(await store.getTokens());
+  const maxLoad = Math.max(1, ...m.loadByDay.map((d) => d.load));
+  const tone = m.readiness >= 70 ? "text-emerald-400" : m.readiness >= 45 ? "text-amber-400" : "text-red-400";
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Garmin Coach</h1>
+        <div className="flex gap-2">
+          <a href="/gravar" className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold">📍 Gravar treino (GPS)</a>
+          {connected ? (
+            <form action="/api/auth/garmin/disconnect" method="post">
+              <button className="rounded-lg bg-zinc-800 px-3 py-2 text-sm">Desconectar Garmin</button>
+            </form>
+          ) : (
+            <a href="/api/auth/garmin" className="rounded-lg bg-zinc-800 px-3 py-2 text-sm">Conectar Garmin</a>
+          )}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </header>
+      {data.source === "demo" && (
+        <p className="rounded-lg bg-amber-950 p-3 text-sm text-amber-200">
+          Modo demo: dados simulados. Corridas gravadas pelo GPS do celular aparecem junto.
+        </p>
+      )}
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Card label="Prontidão" value={<span className={tone}>{m.readiness}</span>} />
+        <Card label="ACWR" value={m.acwr} hint={m.acwr > 1.3 ? "acima da zona segura" : "0,8–1,3 ideal"} />
+        <Card label="HRV 7d" value={`${m.hrv7} ms`} hint={`${m.hrvDeltaPct > 0 ? "+" : ""}${m.hrvDeltaPct}% vs base`} />
+        <Card label="Sono" value={`${m.sleepHours ?? "--"} h`} hint={`score ${m.sleepScore}`} />
+        <Card label="Semana" value={`${m.weekKm} km`} hint={`FC repouso ${m.restingHr}`} />
+      </section>
+      <section className="rounded-2xl bg-zinc-900 p-4">
+        <h2 className="mb-3 text-sm text-zinc-400">Carga diária, 28 dias</h2>
+        <div className="flex h-24 items-end gap-1">
+          {m.loadByDay.map((d) => (
+            <div key={d.date} title={`${d.date}: ${d.load}`} className="flex-1 rounded-t bg-emerald-600/80"
+              style={{ height: `${(d.load / maxLoad) * 100}%`, minHeight: d.load ? 2 : 0 }} />
+          ))}
         </div>
-      </main>
+      </section>
+      <Chat />
+    </main>
+  );
+}
+
+function Card({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+  return (
+    <div className="rounded-2xl bg-zinc-900 p-4">
+      <div className="text-xs text-zinc-400">{label}</div>
+      <div className="text-2xl font-bold tabular-nums">{value}</div>
+      {hint && <div className="text-xs text-zinc-500">{hint}</div>}
     </div>
   );
 }
