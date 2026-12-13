@@ -24,3 +24,35 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* brilho que percorre o texto dos verbos giratórios */
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.animate-shimmer { animation: shimmer 2.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-shimmer { animation: none; }
+}
+
+/* vidro fosco para cards */
+.glass {
+  background: rgb(24 24 27 / 0.6);
+  border: 1px solid rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(14px);
+}
+
+/* fundo "aurora" que respira devagar */
+.aurora {
+  position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 20% 15%, rgb(16 185 129 / 0.18), transparent 70%),
+    radial-gradient(35% 30% at 85% 25%, rgb(20 184 166 / 0.12), transparent 70%),
+    radial-gradient(45% 40% at 60% 95%, rgb(245 158 11 / 0.08), transparent 70%);
+  animation: aurora 18s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(3%, -2%, 0) rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) { .aurora { animation: none; } }
