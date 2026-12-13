@@ -19,7 +19,10 @@ interface StoreShape {
   summaries: Record<SummaryKind, Record<string, unknown>>;
 }
 
-const FILE = path.join(process.cwd(), ".data", "store.json");
+// Na Vercel o disco é somente leitura, exceto /tmp (efêmero: some entre instâncias).
+const FILE = process.env.VERCEL
+  ? path.join("/tmp", "garmin-coach", "store.json")
+  : path.join(process.cwd(), ".data", "store.json");
 
 async function load(): Promise<StoreShape> {
   try {
