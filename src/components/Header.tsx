@@ -1,8 +1,9 @@
 "use client";
 import { motion } from "motion/react";
 import { SyncButton } from "./SyncButton";
+import { ConnectGarmin } from "./ConnectGarmin";
 
-export function Header({ connected, official, demo, lastSyncAt, canLogout }: { connected: boolean; official: boolean; demo: boolean; lastSyncAt?: number; canLogout?: boolean }) {
+export function Header({ connected, official, demo, lastSyncAt, canLogout, garminLinked }: { connected: boolean; official: boolean; demo: boolean; lastSyncAt?: number; canLogout?: boolean; garminLinked?: boolean }) {
   return (
     <motion.header
       initial={{ opacity: 0, y: -12 }}
@@ -34,7 +35,7 @@ export function Header({ connected, official, demo, lastSyncAt, canLogout }: { c
               initial={{ x: "-100%" }} animate={{ x: "100%" }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 2.5 }} />
             <span className="relative">📍 Gravar treino</span>
           </motion.a>
-          <SyncButton lastSyncAt={lastSyncAt} />
+          {garminLinked ? <SyncButton lastSyncAt={lastSyncAt} /> : <ConnectGarmin />}
           {canLogout && (
             <form action="/api/logout" method="post">
               <motion.button whileTap={{ scale: 0.96 }} aria-label="Sair" title="Sair" className="glass rounded-xl px-3 py-2 text-sm text-zinc-300">
@@ -57,7 +58,7 @@ export function Header({ connected, official, demo, lastSyncAt, canLogout }: { c
         <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ delay: 0.3 }}
           className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-950/40 px-4 py-2 text-sm text-amber-200">
           <motion.span aria-hidden animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 2, repeat: Infinity }} className="h-2 w-2 rounded-full bg-amber-400" />
-          Modo demo: dados simulados até a primeira sincronização com o Garmin Connect. Corridas gravadas pelo GPS do celular aparecem junto.
+          Modo demo: dados simulados até você conectar o Garmin Connect. Corridas gravadas pelo GPS do celular aparecem junto.
         </motion.p>
       )}
     </motion.header>

@@ -67,7 +67,7 @@ async function db(): Promise<Client> {
   return _client;
 }
 
-const K = { oauth: "oauth-tokens", session: "garmin-session", meta: "sync-meta" };
+const K = { oauth: "oauth-tokens", session: "garmin-session", meta: "sync-meta", mfa: "garmin-mfa-pending" };
 
 async function getJson<T>(key: string): Promise<T | undefined> {
   const rs = await (await db()).execute({ sql: "SELECT value FROM kv WHERE key = ?", args: [key] });
@@ -96,6 +96,10 @@ export const store = {
   // Sessão do acesso pessoal (JSON gerado pela biblioteca garminconnect).
   getGarminSession: () => getJson<string>(K.session),
   setGarminSession: (s: string | undefined) => setJson(K.session, s),
+
+  // Login com verificação em duas etapas em andamento (cookies da Garmin; expira em minutos).
+  getMfaPending: () => getJson<{ clientState: unknown; expiresAt: number }>(K.mfa),
+  setMfaPending: (v: { clientState: unknown; expiresAt: number } | undefined) => setJson(K.mfa, v),
 
   getSyncMeta: async () => (await getJson<SyncMeta>(K.meta)) ?? {},
   setSyncMeta: (m: SyncMeta) => setJson(K.meta, m),

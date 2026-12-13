@@ -1,0 +1,2 @@
+# Dependências da função Python da Vercel (api/garmin_login.py).
+garminconnect==0.3.22

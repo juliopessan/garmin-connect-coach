@@ -32,10 +32,10 @@ async function Content() {
   const data = await getAthleteData();
   const official = officialApiAvailable();
   const connected = official && Boolean(await store.getTokens());
-  const meta = await store.getSyncMeta();
+  const [meta, garminSession] = await Promise.all([store.getSyncMeta(), store.getGarminSession()]);
   return (
     <>
-      <Header connected={connected} official={official} demo={data.source === "demo"} lastSyncAt={meta.lastSyncAt} canLogout={authConfigured()} />
+      <Header connected={connected} official={official} demo={data.source === "demo"} lastSyncAt={meta.lastSyncAt} canLogout={authConfigured()} garminLinked={Boolean(garminSession)} />
       <Dashboard m={computeMetrics(data)} />
       <Chat />
     </>

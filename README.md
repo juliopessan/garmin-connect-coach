@@ -82,15 +82,23 @@ Depois de mudar variáveis, faça **Redeploy**: elas só valem a partir do deplo
 - `APP_URL`: a mesma URL acima
 - `INGEST_SECRET`: **o mesmo valor** usado na Vercel
 
-### 4. Login no Garmin (no seu computador, uma vez)
+### 4. Conectar a conta Garmin (pelo app)
+Entre no app e clique em **🔗 Conectar Garmin** no topo. Informe e-mail e senha do Garmin Connect
+e, se você usa verificação em duas etapas, o código que a Garmin enviar.
+O app faz o login numa função Python (`api/garmin_login.py`), guarda só a sessão (tokens) no banco
+e, se o botão de sincronizar estiver configurado (passo 6), já importa os últimos 28 dias.
+A senha não é salva nem registrada em lugar nenhum.
+
+**Plano B (pelo terminal do seu computador)**, se a Garmin recusar o login vindo do servidor:
 ```bash
-pip install -r sync/requirements.txt
-cd sync
-APP_URL=https://garmin-connect-coach.vercel.app INGEST_SECRET=<o mesmo segredo> python garmin_login.py
+git clone https://github.com/juliopessan/garmin-connect-coach.git
+cd garmin-connect-coach/sync
+python3 -m pip install -r requirements.txt
+APP_URL=https://garmin-connect-coach.vercel.app INGEST_SECRET=<o mesmo segredo da Vercel> python3 garmin_login.py
 ```
-O script pede e-mail, senha e, se você usa, o código de verificação em duas etapas.
 
 ### 5. Primeira sincronização
+Se conectou pelo app com o botão configurado, ela já começou sozinha. Senão:
 GitHub → **Actions → Garmin sync → Run workflow**, com `28` dias.
 Depois ele roda sozinho a cada hora (minuto 17, UTC), sincronizando os últimos 3 dias.
 
@@ -138,6 +146,8 @@ Scripts: `npm run dev` · `npm run build` · `npm run lint`
 | `/api/activities` | `POST` | sessão | Salva uma atividade gravada pelo GPS do celular |
 | `/api/chat` | `POST` | sessão | Conversa com o coach (stream do AI SDK) |
 | `/api/sync` | `GET` `POST` | sessão | Estado da sincronização / dispara o workflow agora |
+| `/api/garmin/connect` | `POST` `DELETE` | sessão | Conecta a conta Garmin (e-mail, senha e código) / desconecta |
+| `/api/garmin_login` | `POST` | `Bearer INGEST_SECRET` | Função Python que faz o login na Garmin (só o servidor chama) |
 | `/api/auth/garmin/*`, `/api/garmin/webhook/*` | | | API **oficial** da Garmin (opcional, veja abaixo) |
 
 ---
@@ -168,8 +178,10 @@ um profissional diante de dor ou sintomas.
 ## 🗂️ Estrutura
 
 ```
+api/
+  garmin_login.py        função Python da Vercel: login no Garmin (botão "Conectar Garmin")
 sync/
-  garmin_login.py        login único (com MFA) e envio da sessão ao app
+  garmin_login.py        plano B: login pelo terminal (com MFA) e envio da sessão ao app
   garmin_sync.py         baixa os dados do Garmin Connect e envia para /api/ingest
 .github/workflows/
   garmin-sync.yml        agenda a sincronização (de hora em hora)
@@ -200,12 +212,14 @@ src/
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | Workflow: *"O app recusou o INGEST_SECRET (401)"* | Segredo diferente na Vercel e no GitHub, ou sem redeploy | Igualar os dois valores e fazer redeploy |
-| Workflow: *"O app ainda não tem sessão"* | Login não foi feito (ou o banco mudou) | Rodar `garmin_login.py` |
-| Workflow: *"Sessão do Garmin expirada"* | Tokens revogados ou login da Garmin mudou | Rodar `garmin_login.py` de novo; se persistir, atualizar `garminconnect` |
+| Workflow: *"O app ainda não tem sessão"* | Conta não conectada (ou o banco mudou) | Clicar em **Conectar Garmin** |
+| Workflow: *"Sessão do Garmin expirada"* | Tokens revogados ou login da Garmin mudou | Conectar de novo; se persistir, atualizar `garminconnect` |
 | Tela "Acesso fechado" | `APP_PASSWORD` não definida na Vercel | Definir (mínimo 12 caracteres) e fazer redeploy |
 | Botão: *"Botão não configurado"* | Falta `GITHUB_SYNC_TOKEN` | Passo 6 |
 | Botão: *"não tem permissão para disparar Actions"* | Token sem *Actions: Read and write* ou de outro repositório | Gerar o token de novo (passo 6) |
-| Botão: *"Conta Garmin ainda não conectada"* | Sessão do Garmin não enviada | Rodar `garmin_login.py` |
+| Botão: *"Conta Garmin ainda não conectada"* | Sessão do Garmin não enviada | Clicar em **Conectar Garmin** |
+| Conectar: *"A Garmin recusou a conexão vinda do servidor"* | A Garmin bloqueou o login a partir do datacenter | Tentar mais tarde ou usar o plano B (passo 4) |
+| Conectar: *"Função de login não encontrada"* | Deploy sem a função Python | Conferir `api/garmin_login.py` e `requirements.txt` na raiz |
 | Painel continua em modo demo | Nenhuma sincronização chegou | Ver o log do workflow no GitHub Actions |
 | Dados somem depois de um tempo | Turso não conectado (o app caiu no `/tmp`) | Conectar o Turso (passo 1) |
 | Chat: *"pede um cartão cadastrado"* | AI Gateway exige cartão para os créditos gratuitos | Cadastrar cartão no AI Gateway **ou** definir `ANTHROPIC_API_KEY` |
