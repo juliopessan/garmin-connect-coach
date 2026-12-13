@@ -16,6 +16,7 @@ import { coachModel, friendlyAiError } from "@/lib/coach/model";
 import { generatePlan, GOAL_LABEL } from "@/lib/coach/plan";
 import { getPlanView, loadPlan } from "@/lib/coach/plan-view";
 import { store } from "@/lib/store";
+import { detectContradictions } from "@/lib/coach/explain";
 import { requestIsAuthorized } from "@/lib/auth";
 
 const systemPrompt = () => `Você é o Garmin Coach, um treinador de endurance experiente, direto e encorajador.
@@ -30,6 +31,7 @@ Responda em português do Brasil.
   sozinho o treino de HOJE quando há fadiga (campo adjusted/reason): explique esse ajuste com os números.
 - Para criar ou refazer o plano use createTrainingPlan; para mudar um dia específico (viagem, dor,
   preferência) use adjustPlanDay com um motivo claro. Nunca aumente carga num dia de fadiga.
+- Se getReadiness trouxer contradictions (dados que não batem), mencione-as e seja conservador.
 - Formate respostas em Markdown simples (negrito, listas curtas).
 - Você não é médico: diante de dor, sintomas ou sinais anormais, recomende procurar um profissional.
 Hoje é ${new Date().toISOString().slice(0, 10)}.`;
@@ -49,8 +51,10 @@ export async function POST(req: Request) {
         description: "Prontidão de hoje, carga aguda/crônica (ACWR), HRV, sono, Body Battery e FC de repouso.",
         inputSchema: z.object({}),
         execute: async () => {
-          const { loadByDay, ...m } = computeMetrics(await getAthleteData());
-          return { ...m, last7DaysLoad: loadByDay.slice(-7) };
+          const data = await getAthleteData();
+          const metrics = computeMetrics(data);
+          const { loadByDay, ...m } = metrics;
+          return { ...m, last7DaysLoad: loadByDay.slice(-7), contradictions: detectContradictions(metrics, data) };
         },
       }),
       getRecentActivities: tool({

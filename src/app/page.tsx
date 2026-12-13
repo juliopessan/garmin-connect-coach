@@ -5,6 +5,7 @@ import { Dashboard } from "@/components/Dashboard";
 import { Header } from "@/components/Header";
 import { PlanSection } from "@/components/PlanSection";
 import { getPlanView } from "@/lib/coach/plan-view";
+import { detectContradictions, explainMetrics } from "@/lib/coach/explain";
 import { SpinningVerbs } from "@/components/motion/SpinningVerbs";
 import { getAthleteData, officialApiAvailable } from "@/lib/data";
 import { computeMetrics } from "@/lib/coach/metrics";
@@ -32,13 +33,14 @@ export default function Home() {
 async function Content() {
   await connection();
   const data = await getAthleteData();
+  const metrics = computeMetrics(data);
   const official = officialApiAvailable();
   const connected = official && Boolean(await store.getTokens());
   const [meta, garminSession, plan] = await Promise.all([store.getSyncMeta(), store.getGarminSession(), getPlanView()]);
   return (
     <>
       <Header connected={connected} official={official} demo={data.source === "demo"} lastSyncAt={meta.lastSyncAt} canLogout={authConfigured()} garminLinked={Boolean(garminSession)} />
-      <Dashboard m={computeMetrics(data)} />
+      <Dashboard m={metrics} explain={explainMetrics(metrics, data)} contradictions={detectContradictions(metrics, data)} />
       <PlanSection plan={plan} />
       <Chat />
     </>
