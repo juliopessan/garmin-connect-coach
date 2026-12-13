@@ -17,9 +17,9 @@ ou *"monte meu treino de amanhã"*, sempre consultando os números antes de opin
 | 🟢 **Prontidão do dia** | Nota de 0 a 100 combinando sono, Body Battery e HRV, com penalidade se a carga estiver alta |
 | ⚖️ **Carga de treino (ACWR)** | Relação entre a carga dos últimos 7 dias e a dos últimos 28; zona segura entre 0,8 e 1,3 |
 | 📈 **Gráfico de 28 dias** | Carga diária (TRIMP) interativa |
-| 💬 **Coach com IA** | Chat com Claude Haiku 5.5 que consulta seus dados por ferramentas e explica o "porquê" com números |
+| 💬 **Coach com IA** | Chat com Claude Haiku 5.5 que consulta seus dados por ferramentas e explica o "porquê" com números, com respostas formatadas (negrito, listas, tabelas) |
 | 📍 **GPS do celular** | Grava corridas pelo navegador, para pulseiras sem GPS (ex.: Cirqa Band) |
-| 🔄 **Sincronização automática** | GitHub Actions puxa os dados do Garmin Connect de hora em hora |
+| 🔄 **Sincronização automática** | GitHub Actions puxa os dados do Garmin Connect de hora em hora, e o botão **↻ Sincronizar Garmin** busca na hora |
 | 🔒 **Protegido por senha** | Login com senha única; na Vercel, sem senha configurada, o app fica fechado |
 | 🎞️ **Interface animada** | Motion (Framer Motion), verbos giratórios enquanto o coach pensa, e respeito a "reduzir movimento" |
 
@@ -72,6 +72,7 @@ Isso cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`. As tabelas são criadas soz
 | `ANTHROPIC_API_KEY` | ⚠️ um dos dois | Chat do coach direto pela Anthropic (tem prioridade) |
 | *(AI Gateway)* | ⚠️ um dos dois | Na Vercel autentica sozinho, mas exige **cartão cadastrado** no AI Gateway, mesmo para os créditos gratuitos. Localmente: `AI_GATEWAY_API_KEY` |
 | `APP_URL` | ✅ | `https://garmin-connect-coach.vercel.app` |
+| `GITHUB_SYNC_TOKEN` | — | Botão "Sincronizar Garmin" (veja o passo 6) |
 | `COACH_MODEL` | — | Modelo do coach (padrão: Claude Haiku 5.5). Ex.: `anthropic/claude-sonnet-5.5` |
 | `GARMIN_DEMO` | — | `1` força o modo demo |
 
@@ -92,6 +93,16 @@ O script pede e-mail, senha e, se você usa, o código de verificação em duas 
 ### 5. Primeira sincronização
 GitHub → **Actions → Garmin sync → Run workflow**, com `28` dias.
 Depois ele roda sozinho a cada hora (minuto 17, UTC), sincronizando os últimos 3 dias.
+
+### 6. Botão "Sincronizar Garmin" (opcional)
+Para buscar os dados na hora, pelo próprio app:
+1. GitHub → **Settings → Developer settings → Fine-grained tokens → Generate new token**
+2. *Repository access:* **Only select repositories** → este repositório
+3. *Permissions → Repository → Actions:* **Read and write** (nenhuma outra)
+4. Salve o token como `GITHUB_SYNC_TOKEN` na Vercel e faça redeploy
+
+O botão dispara o workflow, mostra o progresso e atualiza o painel quando os dados chegam
+(normalmente em 30 s a 2 min, o tempo de o GitHub subir a máquina).
 
 ---
 
@@ -126,6 +137,7 @@ Scripts: `npm run dev` · `npm run build` · `npm run lint`
 | `/api/login`, `/api/logout` | `POST` | — | Entra (senha) e sai |
 | `/api/activities` | `POST` | sessão | Salva uma atividade gravada pelo GPS do celular |
 | `/api/chat` | `POST` | sessão | Conversa com o coach (stream do AI SDK) |
+| `/api/sync` | `GET` `POST` | sessão | Estado da sincronização / dispara o workflow agora |
 | `/api/auth/garmin/*`, `/api/garmin/webhook/*` | | | API **oficial** da Garmin (opcional, veja abaixo) |
 
 ---
@@ -191,6 +203,9 @@ src/
 | Workflow: *"O app ainda não tem sessão"* | Login não foi feito (ou o banco mudou) | Rodar `garmin_login.py` |
 | Workflow: *"Sessão do Garmin expirada"* | Tokens revogados ou login da Garmin mudou | Rodar `garmin_login.py` de novo; se persistir, atualizar `garminconnect` |
 | Tela "Acesso fechado" | `APP_PASSWORD` não definida na Vercel | Definir (mínimo 12 caracteres) e fazer redeploy |
+| Botão: *"Botão não configurado"* | Falta `GITHUB_SYNC_TOKEN` | Passo 6 |
+| Botão: *"não tem permissão para disparar Actions"* | Token sem *Actions: Read and write* ou de outro repositório | Gerar o token de novo (passo 6) |
+| Botão: *"Conta Garmin ainda não conectada"* | Sessão do Garmin não enviada | Rodar `garmin_login.py` |
 | Painel continua em modo demo | Nenhuma sincronização chegou | Ver o log do workflow no GitHub Actions |
 | Dados somem depois de um tempo | Turso não conectado (o app caiu no `/tmp`) | Conectar o Turso (passo 1) |
 | Chat: *"pede um cartão cadastrado"* | AI Gateway exige cartão para os créditos gratuitos | Cadastrar cartão no AI Gateway **ou** definir `ANTHROPIC_API_KEY` |

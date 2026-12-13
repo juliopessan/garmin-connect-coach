@@ -27,6 +27,7 @@ export async function POST(req: Request) {
     await store.upsertSummaries(kind as keyof typeof kinds, items);
     counts[kind] = items.length;
   }
-  await store.setSyncMeta({ lastSyncAt: Date.now(), lastSyncDays: days, lastSyncCounts: counts });
+  const prev = await store.getSyncMeta();
+  await store.setSyncMeta({ ...prev, lastSyncAt: Date.now(), lastSyncDays: days, lastSyncCounts: counts });
   return Response.json({ ok: true, counts });
 }

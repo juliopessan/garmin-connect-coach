@@ -3,6 +3,7 @@ import { useChat } from "@ai-sdk/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { SpinningVerbs, TOOL_VERBS } from "./motion/SpinningVerbs";
+import { Markdown } from "./Markdown";
 
 const SUGGESTIONS = [
   { icon: "🔋", text: "Como está minha recuperação hoje?" },
@@ -96,7 +97,12 @@ export default function Chat() {
               className={m.role === "user" ? "ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-emerald-700 px-4 py-2.5" : "max-w-[95%] space-y-2"}
             >
               {m.parts.map((p, i) => {
-                if (p.type === "text") return <p key={i} className="whitespace-pre-wrap leading-relaxed">{p.text}</p>;
+                if (p.type === "text")
+                  return m.role === "user" ? (
+                    <p key={i} className="whitespace-pre-wrap leading-relaxed">{p.text}</p>
+                  ) : (
+                    <Markdown key={i} text={p.text} />
+                  );
                 if (p.type.startsWith("tool-") && "state" in p) {
                   const name = p.type.slice(5);
                   const done = p.state === "output-available";

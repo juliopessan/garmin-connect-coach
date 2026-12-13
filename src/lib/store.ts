@@ -16,6 +16,7 @@ export interface GarminTokens {
 
 export interface SyncMeta {
   lastSyncAt?: number; // epoch ms
+  requestedAt?: number; // epoch ms: botão "Sincronizar" acionado
   lastSyncDays?: number;
   lastSyncCounts?: Partial<Record<SummaryKind, number>>;
 }

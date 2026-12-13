@@ -1,13 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-
-function ago(ms: number) {
-  const min = Math.round((Date.now() - ms) / 60000);
-  if (min < 1) return "agora";
-  if (min < 60) return `há ${min} min`;
-  const h = Math.round(min / 60);
-  return h < 48 ? `há ${h} h` : `há ${Math.round(h / 24)} dias`;
-}
+import { SyncButton } from "./SyncButton";
 
 export function Header({ connected, official, demo, lastSyncAt, canLogout }: { connected: boolean; official: boolean; demo: boolean; lastSyncAt?: number; canLogout?: boolean }) {
   return (
@@ -41,14 +34,7 @@ export function Header({ connected, official, demo, lastSyncAt, canLogout }: { c
               initial={{ x: "-100%" }} animate={{ x: "100%" }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 2.5 }} />
             <span className="relative">📍 Gravar treino</span>
           </motion.a>
-          {lastSyncAt && (
-            <span suppressHydrationWarning title={new Date(lastSyncAt).toLocaleString("pt-BR")}
-              className="glass hidden items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-400 sm:flex">
-              <motion.span aria-hidden className="h-2 w-2 rounded-full bg-emerald-400"
-                animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 2.4, repeat: Infinity }} />
-              Garmin sincronizado {ago(lastSyncAt)}
-            </span>
-          )}
+          <SyncButton lastSyncAt={lastSyncAt} />
           {canLogout && (
             <form action="/api/logout" method="post">
               <motion.button whileTap={{ scale: 0.96 }} aria-label="Sair" title="Sair" className="glass rounded-xl px-3 py-2 text-sm text-zinc-300">
