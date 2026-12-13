@@ -42,3 +42,7 @@ next-env.d.ts
 
 # dados locais (tokens Garmin)
 .data/
+
+# python
+__pycache__/
+*.pyc
