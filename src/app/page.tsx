@@ -50,7 +50,7 @@ async function Content() {
       <Chat />
       <DataSources
         garmin={{ linked: Boolean(garminSession), lastSyncAt: meta.lastSyncAt }}
-        apple={{ configured: Boolean(apple), lastReceivedAt: apple?.lastReceivedAt }}
+        apple={{ configured: Boolean(apple), lastReceivedAt: apple?.lastReceivedAt, last: apple?.last }}
       />
     </>
   );

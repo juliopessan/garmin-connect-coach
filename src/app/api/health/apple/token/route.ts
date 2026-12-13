@@ -8,7 +8,7 @@ const unauthorized = () => Response.json({ error: "faça login" }, { status: 401
 export async function GET(req: Request) {
   if (!requestIsAuthorized(req)) return unauthorized();
   const s = await store.getAppleHealth();
-  return Response.json({ configured: Boolean(s), createdAt: s?.createdAt ?? null, lastReceivedAt: s?.lastReceivedAt ?? null });
+  return Response.json({ configured: Boolean(s), createdAt: s?.createdAt ?? null, lastReceivedAt: s?.lastReceivedAt ?? null, last: s?.last ?? null });
 }
 
 /** Gera um token novo (invalida o anterior). Mostrado uma única vez. */

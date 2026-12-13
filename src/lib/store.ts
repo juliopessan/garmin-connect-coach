@@ -15,6 +15,25 @@ export interface GarminTokens {
   garminUserId?: string;
 }
 
+/** Resumo do último envio do Atalho, mostrado no app para conferir os números. */
+export interface AppleLastPayload {
+  date: string;
+  steps?: number;
+  restingHR?: number;
+  hrv?: number;
+  sleepMinutes?: number;
+  activeKcal?: number;
+  workouts: number;
+  duplicates: number;
+}
+
+export interface AppleHealthState {
+  tokenHash: string;
+  createdAt: number;
+  lastReceivedAt?: number;
+  last?: AppleLastPayload;
+}
+
 export interface SyncMeta {
   lastSyncAt?: number; // epoch ms
   requestedAt?: number; // epoch ms: botão "Sincronizar" acionado
@@ -105,8 +124,8 @@ export const store = {
   getPlan: () => getJson<TrainingPlan>(K.plan),
   setPlan: (p: TrainingPlan | undefined) => setJson(K.plan, p),
 
-  getAppleHealth: () => getJson<{ tokenHash: string; createdAt: number; lastReceivedAt?: number }>(K.apple),
-  setAppleHealth: (v: { tokenHash: string; createdAt: number; lastReceivedAt?: number } | undefined) => setJson(K.apple, v),
+  getAppleHealth: () => getJson<AppleHealthState>(K.apple),
+  setAppleHealth: (v: AppleHealthState | undefined) => setJson(K.apple, v),
 
   getVapid: () => getJson<{ publicKey: string; privateKey: string }>(K.vapid),
   setVapid: (v: { publicKey: string; privateKey: string }) => setJson(K.vapid, v),

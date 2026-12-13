@@ -29,13 +29,30 @@ export async function verifyAppleToken(req: Request): Promise<boolean> {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Número vindo do Atalho: aceita 7.5, "7,5", "7.5 h", "" (vazio = ausente). */
-const num = z.preprocess((v) => {
+/**
+ * Número vindo do Atalho, em formato brasileiro ou americano:
+ * 7.5 · "7,5" · "12.034" (milhar) · "12.034,5" · "12,034.5" · "7,5 h" · "" (vazio = ausente).
+ */
+export function parseLocaleNumber(v: unknown): number | undefined {
   if (v == null || v === "") return undefined;
-  if (typeof v === "number") return v;
-  const m = String(v).replace(/\s/g, "").replace(",", ".").match(/-?\d+(\.\d+)?/);
-  return m ? Number(m[0]) : undefined;
-}, z.number().finite().optional());
+  if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
+  let t = String(v).replace(/[\s\u00a0]/g, "").match(/-?[\d.,]+/)?.[0];
+  if (!t || !/\d/.test(t)) return undefined;
+  const lastDot = t.lastIndexOf(".");
+  const lastComma = t.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    // Os dois aparecem: o que vem por último é o decimal.
+    t = lastComma > lastDot ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  } else if (lastComma >= 0) {
+    t = /^-?\d{1,3}(,\d{3})+$/.test(t) && t.split(",").length > 2 ? t.replace(/,/g, "") : t.replace(",", ".");
+  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) {
+    t = t.replace(/\./g, ""); // "12.034" = doze mil e trinta e quatro
+  }
+  const n = Number(t);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+const num = z.preprocess(parseLocaleNumber, z.number().finite().optional());
 
 /** Data YYYY-MM-DD (aceita ISO completo); vazia = hoje no fuso do atleta. */
 const day = z.preprocess((v) => {
@@ -64,6 +81,7 @@ export const ApplePayload = z.object({
   hrv: num, // ms (SDNN no Apple Health)
   sleepHours: num,
   sleepMinutes: num,
+  sleepSeconds: num,
   activeKcal: num,
   workouts: z.array(Workout).max(50).default([]),
 });
@@ -105,7 +123,13 @@ export async function ingestApple(p: ApplePayload) {
     counts.dailies = 1;
   }
 
-  const sleepSec = p.sleepMinutes != null ? p.sleepMinutes * 60 : p.sleepHours != null ? p.sleepHours * 3600 : null;
+  // Aceita segundos, minutos ou horas. "Minutos" acima de 24 h só podem ser segundos (erro comum no Atalho).
+  const sleepSec =
+    p.sleepSeconds != null
+      ? p.sleepSeconds
+      : p.sleepMinutes != null
+        ? p.sleepMinutes > 1440 ? p.sleepMinutes : p.sleepMinutes * 60
+        : p.sleepHours != null ? p.sleepHours * 3600 : null;
   if (sleepSec != null && sleepSec > 0 && sleepSec < 20 * 3600) {
     await store.upsertSummaries("sleeps", [{ summaryId: `apple-${date}`, source: APPLE_SOURCE, calendarDate: date, durationInSeconds: Math.round(sleepSec) }]);
     counts.sleeps = 1;
@@ -143,6 +167,22 @@ export async function ingestApple(p: ApplePayload) {
   }
 
   const state = await store.getAppleHealth();
-  if (state) await store.setAppleHealth({ ...state, lastReceivedAt: Date.now() });
+  if (state) {
+    const r = (n?: number, d = 0) => (n == null ? undefined : Math.round(n * 10 ** d) / 10 ** d);
+    await store.setAppleHealth({
+      ...state,
+      lastReceivedAt: Date.now(),
+      last: {
+        date,
+        steps: r(p.steps),
+        restingHR: r(p.restingHR),
+        hrv: r(p.hrv),
+        sleepMinutes: sleepSec != null ? Math.round(sleepSec / 60) : undefined,
+        activeKcal: r(p.activeKcal),
+        workouts: counts.activities,
+        duplicates: counts.duplicates,
+      },
+    });
+  }
   return counts;
 }

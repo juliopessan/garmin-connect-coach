@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Portal } from "./Portal";
 
 function ago(ms?: number | null) {
@@ -30,36 +30,91 @@ function Copy({ text, label }: { text: string; label: string }) {
   );
 }
 
-const STEPS = [
-  { t: "Abra o app Atalhos → aba Automação → + → Hora do Dia", d: "Escolha 21:30, Diariamente, e marque Executar Imediatamente." },
-  { t: "Passos", d: "Ação Encontrar Amostras de Saúde: Tipo Passos, Data de Início é hoje. Depois Calcular Estatísticas → Soma." },
-  { t: "Frequência cardíaca em repouso", d: "Encontrar Amostras de Saúde: Tipo Frequência Cardíaca em Repouso, hoje, Limite 1." },
-  { t: "Variabilidade da FC (HRV)", d: "Encontrar Amostras de Saúde: Tipo Variabilidade da Frequência Cardíaca, hoje. Calcular Estatísticas → Média." },
-  { t: "Sono da última noite", d: "Encontrar Amostras de Saúde: Tipo Análise do Sono, nas últimas 24 horas, valor Dormindo. Calcular Estatísticas → Soma da duração, em minutos." },
-  { t: "Energia ativa (opcional)", d: "Encontrar Amostras de Saúde: Tipo Energia Ativa, hoje. Calcular Estatísticas → Soma." },
-  { t: "Dicionário", d: "Ação Dicionário com as chaves abaixo, cada uma apontando para o resultado do passo correspondente." },
-  { t: "Obter Conteúdo do URL", d: "URL do endpoint, Método POST, Cabeçalho Authorization = Bearer + token, Corpo da Requisição JSON = o Dicionário." },
+type Step = { t: string; d: string };
+const PHASES: { title: string; note?: string; steps: Step[] }[] = [
+  {
+    title: "Fase 1 · Teste da ligação (2 min)",
+    note: "Faça no iPhone: as ações de Saúde não existem no app Atalhos do Mac.",
+    steps: [
+      { t: "Novo atalho", d: "App Atalhos → aba Atalhos → + → dê o nome “Garmin Coach”." },
+      { t: "Dicionário", d: "Adicione a ação Dicionário com um item: chave steps, tipo Número, valor 1." },
+      { t: "Obter Conteúdo do URL", d: "URL do endpoint (acima). Toque em “Mostrar Mais”: Método POST; Cabeçalhos: Authorization = Bearer … (o cabeçalho copiado); Corpo da Requisição: JSON → escolha o Dicionário." },
+      { t: "Mostrar Resultado", d: "Adicione no fim e toque ▶. Deve aparecer {\"ok\":true…}, e o “Último envio” aqui no app mostra 1 passo." },
+    ],
+  },
+  {
+    title: "Fase 2 · Métricas (adicione uma por vez, antes do Dicionário)",
+    note: "Em cada uma: Encontrar Amostras de Saúde → filtro Tipo e Data de Início; depois Calcular Estatísticas. No Dicionário, troque o valor pela variável do resultado. Rode e confira o número no “Último envio”.",
+    steps: [
+      { t: "Passos → steps", d: "Tipo: Passos · Data de Início: hoje · Calcular Estatísticas: Soma." },
+      { t: "FC em repouso → restingHR", d: "Tipo: Frequência Cardíaca em Repouso · hoje · Ordenar por Data de Início, mais recente primeiro · Limite 1." },
+      { t: "HRV → hrv", d: "Tipo: Variabilidade da Frequência Cardíaca · hoje · Calcular Estatísticas: Média." },
+      { t: "Sono → sleepMinutes", d: "Tipo: Sono · Data de Início nos últimos 1 dia · Obter Detalhes da Amostra de Saúde: Duração · Calcular Estatísticas: Soma. Se o total vier maior que o real, adicione o filtro Valor não é “Na Cama” nem “Acordado”." },
+      { t: "Calorias ativas → activeKcal (opcional)", d: "Tipo: Calorias Ativas (pode aparecer como Energia Ativa) · hoje · Calcular Estatísticas: Soma." },
+      { t: "Data → date", d: "Ação Data Atual → Formatar Data: ISO 8601. Use no Dicionário na chave date." },
+    ],
+  },
+  {
+    title: "Fase 3 · Todo dia sozinho",
+    steps: [
+      { t: "Tire o Mostrar Resultado", d: "Ele só serve para o teste." },
+      { t: "Automação", d: "Aba Automação → + → Hora do Dia: 21:30, Diariamente → Executar Imediatamente → ação Executar Atalho: Garmin Coach." },
+    ],
+  },
 ];
 
-const KEYS = `date      → Data Atual (formato ISO 8601)
-steps     → Passos
-restingHR → FC em repouso
-hrv       → Média da VFC
-sleepMinutes → Soma do sono (min)
-activeKcal   → Energia ativa`;
+const KEYS = `date         → Data formatada (ISO 8601)
+steps        → Passos (soma)
+restingHR    → FC em repouso
+hrv          → HRV (média)
+sleepMinutes → Sono (soma da duração)
+activeKcal   → Calorias ativas (soma)`;
+
+function LastPayload({ last, at }: { last?: AppleLast | null; at?: number | null }) {
+  if (!last || !at) return <p className="text-xs text-zinc-500">Nenhum envio recebido ainda.</p>;
+  const items = [
+    last.steps != null && `${last.steps.toLocaleString("pt-BR")} ${last.steps === 1 ? "passo" : "passos"}`,
+    last.restingHR != null && `FC repouso ${last.restingHR}`,
+    last.hrv != null && `HRV ${last.hrv} ms`,
+    last.sleepMinutes != null && `sono ${(last.sleepMinutes / 60).toFixed(1).replace(".", ",")} h`,
+    last.activeKcal != null && `${Math.round(last.activeKcal)} kcal ativas`,
+    last.workouts > 0 && `${last.workouts} treino(s)`,
+    last.duplicates > 0 && `${last.duplicates} repetido(s) ignorado(s)`,
+  ].filter(Boolean);
+  return (
+    <p className="text-xs text-emerald-200">
+      Último envio {ago(at)} (dia {last.date.slice(8, 10)}/{last.date.slice(5, 7)}): {items.length ? items.join(" · ") : "sem métricas"}
+    </p>
+  );
+}
+
+type AppleLast = { date: string; steps?: number; restingHR?: number; hrv?: number; sleepMinutes?: number; activeKcal?: number; workouts: number; duplicates: number };
 
 export function DataSources({
   garmin,
   apple,
 }: {
   garmin: { linked: boolean; lastSyncAt?: number };
-  apple: { configured: boolean; lastReceivedAt?: number | null };
+  apple: { configured: boolean; lastReceivedAt?: number | null; last?: AppleLast | null };
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [creds, setCreds] = useState<{ token: string; endpoint: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState<{ lastReceivedAt?: number | null; last?: AppleLast | null } | null>(null);
+
+  // Com a janela aberta, consulta o último envio a cada 4 s: dá para ver o teste do Atalho chegar.
+  useEffect(() => {
+    if (!open) return;
+    const tick = async () => {
+      const r = await fetch("/api/health/apple/token", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
+      if (r) setLive({ lastReceivedAt: r.lastReceivedAt, last: r.last });
+    };
+    tick();
+    const id = setInterval(tick, 4000);
+    return () => clearInterval(id);
+  }, [open]);
 
   async function generate() {
     if (apple.configured && !confirm("Gerar um token novo desativa o Atalho atual até você atualizar o token nele. Continuar?")) return;
@@ -108,6 +163,7 @@ export function DataSources({
                 : "Token criado: aguardando o primeiro envio do Atalho."
               : "Pelo app Atalhos do iPhone, sem instalar nada."}
           </p>
+          {apple.last && <div className="mt-1"><LastPayload last={apple.last} at={apple.lastReceivedAt} /></div>}
           <button onClick={() => setOpen(true)} className="mt-2 text-sm text-emerald-300 underline-offset-2 hover:underline">
             {apple.configured ? "Ver configuração" : "Configurar Apple Health"}
           </button>
@@ -160,20 +216,30 @@ export function DataSources({
                 </div>
               )}
 
-              <ol className="space-y-2 text-sm">
-                {STEPS.map((s, i) => (
-                  <li key={s.t} className="flex gap-3">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-zinc-800 text-xs">{i + 1}</span>
-                    <span><b>{s.t}.</b> <span className="text-zinc-300">{s.d}</span></span>
-                  </li>
-                ))}
-              </ol>
+              <div className="rounded-xl bg-zinc-900/70 px-3 py-2">
+                <LastPayload last={live?.last ?? apple.last} at={live?.lastReceivedAt ?? apple.lastReceivedAt} />
+              </div>
+
+              {PHASES.map((ph) => (
+                <div key={ph.title} className="space-y-2">
+                  <h3 className="text-sm font-semibold text-emerald-300">{ph.title}</h3>
+                  {ph.note && <p className="text-xs text-zinc-400">{ph.note}</p>}
+                  <ol className="space-y-2 text-sm">
+                    {ph.steps.map((st, i) => (
+                      <li key={st.t} className="flex gap-3">
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-zinc-800 text-xs">{i + 1}</span>
+                        <span><b>{st.t}.</b> <span className="text-zinc-300">{st.d}</span></span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs text-zinc-400">Chaves do Dicionário <Copy text={KEYS} label="Copiar" /></div>
                 <pre className="overflow-x-auto rounded-xl bg-zinc-900 p-3 text-xs text-zinc-300">{KEYS}</pre>
               </div>
               <p className="text-[11px] text-zinc-500">
-                Os nomes das ações podem variar um pouco conforme a versão do iOS. Números com vírgula e datas em ISO são aceitos. Campos vazios são ignorados.
+                Os nomes podem variar um pouco conforme a versão do iOS. O app aceita números com vírgula, datas ISO e sono em minutos ou segundos. Campos vazios são ignorados.
               </p>
             </motion.div>
           </motion.div>
